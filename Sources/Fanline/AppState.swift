@@ -72,6 +72,8 @@ public final class AppState: ObservableObject {
     @Published public private(set) var thermalLevel: ThermalLevel = .nominal
     @Published public private(set) var gpuUsage: Double?
     @Published public private(set) var power = PowerStatus()
+    /// Download / upload bytes per second; nil until two samples have been taken.
+    @Published public private(set) var network: NetworkSpeed?
     @Published public private(set) var topProcesses: [HeatSource] = []
     @Published public var isHeatSourceExpanded = false
     @Published public private(set) var tempHistory: [Double] = []
@@ -117,6 +119,7 @@ public final class AppState: ObservableObject {
     public let fanService = FanControlService()
     private let monitor = SystemMonitorService()
     private let processSampler = ProcessSampler()
+    private let networkMonitor = NetworkMonitorService()
     private var timer: Timer?
     private var wasOnAC: Bool?
     private var coolController = ChassisFanController(profile: .cool)
@@ -191,15 +194,17 @@ public final class AppState: ObservableObject {
         }
     }
 
-    /// The menu bar string for the chosen items, from the latest readings.
-    public var menuBarText: String {
-        MenuBarFormat.text(menuBarItems, MenuBarValues(
+    /// The menu bar text for the chosen items, from the latest readings.
+    public var menuBarText: NSAttributedString {
+        MenuBarFormat.attributedText(menuBarItems, MenuBarValues(
             cpu: Int(cpuUsage.rounded()),
             memory: Int(memoryPressure.percent.rounded()),
             cpuTemp: thermal.cpuAverageCelsius > 0 ? Int(thermal.cpuAverageCelsius.rounded()) : nil,
             gpuTemp: thermal.gpuCelsius > 0 ? Int(thermal.gpuCelsius.rounded()) : nil,
             fanRPM: hasFans ? averageFanRPM : nil,
             watts: power.systemWatts.map { Int($0.rounded()) },
+            download: network?.download,
+            upload: network?.upload,
             mode: fanModeName
         ))
     }
@@ -293,6 +298,7 @@ public final class AppState: ObservableObject {
         thermalLevel = monitor.sampleThermalLevel()
         gpuUsage = monitor.sampleGPUUsage()
         power = monitor.samplePowerStatus { [fanService] in fanService.readSystemPowerWatts() }
+        network = networkMonitor.sample()
         // Walking every process is only worth it while the heat-source row could show (see `heatSource`).
         let wantsProcesses = isHeatSourceExpanded || cpuUsage >= 40
             || thermal.cpuAverageCelsius >= 75 || thermalLevel >= .fair

@@ -25,6 +25,7 @@ public struct Strings: Sendable {
     public let temp: String
     public let gpu: String
     public let gpuUsage: @Sendable (Int) -> String
+    public let network: String
     public let systemPower: @Sendable (Double) -> String
 
     // Thermal insight
@@ -51,6 +52,7 @@ public struct Strings: Sendable {
     public let menuBarItemGPUTemp: String
     public let menuBarItemFan: String
     public let menuBarItemPower: String
+    public let menuBarItemNetwork: String
     public let menuBarItemMode: String
     public let menuBarWidth: @Sendable (Int) -> String
     public let menuBarNotchWarning: String
@@ -103,6 +105,7 @@ public struct Strings: Sendable {
         temp: "TEMP",
         gpu: "GPU",
         gpuUsage: { "\($0)% busy" },
+        network: "NETWORK",
         systemPower: { String(format: "%.1f W", $0) },
         thermalFair: "Running warm",
         thermalSerious: "Throttling",
@@ -125,6 +128,7 @@ public struct Strings: Sendable {
         menuBarItemGPUTemp: "GPU temp",
         menuBarItemFan: "Fan speed",
         menuBarItemPower: "Power",
+        menuBarItemNetwork: "Network",
         menuBarItemMode: "Fan mode",
         menuBarWidth: { "≈ \($0) pt" },
         menuBarNotchWarning: "May end up hidden behind the notch — try showing less",
@@ -169,6 +173,7 @@ public struct Strings: Sendable {
         temp: "温度",
         gpu: "GPU",
         gpuUsage: { "使用率 \($0)%" },
+        network: "网络",
         systemPower: { String(format: "功耗 %.1f W", $0) },
         thermalFair: "温度偏高",
         thermalSerious: "正在降频",
@@ -191,6 +196,7 @@ public struct Strings: Sendable {
         menuBarItemGPUTemp: "GPU 温度",
         menuBarItemFan: "风扇转速",
         menuBarItemPower: "功耗",
+        menuBarItemNetwork: "网速",
         menuBarItemMode: "风扇模式",
         menuBarWidth: { "约 \($0) pt" },
         menuBarNotchWarning: "刘海屏上可能被挡住，建议精简",

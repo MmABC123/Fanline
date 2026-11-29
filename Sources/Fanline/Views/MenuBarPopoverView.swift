@@ -15,6 +15,7 @@ public struct MenuBarPopoverView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             MetricRow(appState: appState, theme: theme)
+            NetworkRow(appState: appState, theme: theme)
             InsightRow(appState: appState, theme: theme)
             Divider1px(theme: theme)
             FanControlSection(appState: appState, theme: theme)

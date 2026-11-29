@@ -34,7 +34,7 @@
 
 <p align="center"><sub>Each mode is a curve from CPU temperature (40–95°C) to fan speed; the orange end is the high-temperature clamp both curve modes share.</sub></p>
 
-A tiny native macOS menu bar app for two things: **seeing what your Mac is doing** (temperature, power, memory pressure, what's heating it up) and **deciding how its fan behaves**. No third-party dependencies. Requires macOS 14+ on Apple Silicon.
+A tiny native macOS menu bar app for two things: **seeing what your Mac is doing** (temperature, power, memory pressure, network speed, what's heating it up) and **deciding how its fan behaves**. No third-party dependencies. Requires macOS 14+ on Apple Silicon.
 
 > [!WARNING]
 > **Personal project, use at your own risk.**
@@ -105,7 +105,8 @@ It hands the fan back to macOS, then removes the app, the fan helper (asks for y
   - On battery: Manual hands back to macOS when you unplug; Cool/Chill pause while on battery (you can still select them) and resume when you plug in.
   - Quitting or killing the app hands the fan back to macOS. Fanless Macs (e.g. MacBook Air) get monitoring only.
 - **Glanceable first, details on demand**:
-  - Menu bar readout you pick yourself: any mix of CPU, memory, CPU/GPU temperature, fan speed, power and fan mode, with S / M / L presets and a live preview in the window. Fixed width so it never jitters, with a hint when it gets wide enough to hide behind the notch.
+  - Menu bar readout you pick yourself: any mix of CPU, memory, CPU/GPU temperature, fan speed, power, network speed (`↓1.2M ↑340K`) and fan mode, with S / M / L presets and a live preview in the window. Fixed width so it never jitters, with a hint when it gets wide enough to hide behind the notch.
+  - **Network speed**: current download / upload under the readouts in the popover and window, summed over Wi-Fi, Ethernet and other physical interfaces (VPN tunnels and loopback are left out so nothing is counted twice). Decimal units, like Activity Monitor.
   - Click for a popover; right-click or `↗` for a pinnable window with **5-minute temperature / fan / throttling history**, **GPU busy %** and **whole-system power (W)**.
   - **Heat source**: hidden while the Mac is idle; when it's working, shows the busiest process, expandable to the top 3 with switch to / quit / force quit.
 - **Light**: samples every 2 s and only does the expensive work when it matters (no process scan while idle, SMC key lookups cached, HID sensors read only as a fallback). About 1–2% of one core with the window open.
@@ -191,7 +192,7 @@ Sources/
     ├── L10n.swift           English/Chinese strings
     ├── Snapshot.swift       `--snapshot`: renders the README images
     ├── Services/            FanCurveControllers (Cool/Chill profiles), FanControlService,
-    │                        SystemMonitorService, ProcessSampler
+    │                        SystemMonitorService, NetworkMonitorService, ProcessSampler
     └── Views/               MenuBarPopoverView, MainWindowView, Components,
                              FanCurveChart, MenuBarSettingsSection, MmDesignSystem
 scripts/

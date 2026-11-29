@@ -39,7 +39,8 @@ struct MenuBarSettingsSection: View {
             HStack(spacing: 3) {
                 Image(nsImage: MenuBarFormat.gaugeIcon).renderingMode(.template)
                 if !appState.menuBarItems.isEmpty {
-                    Text(appState.menuBarText)
+                    // Plain text: the kerning that keeps network rates fixed-width only matters in the real menu bar.
+                    Text(appState.menuBarText.string)
                         .font(Font(MenuBarFormat.font))
                         .lineLimit(1)
                         .fixedSize()
@@ -106,6 +107,7 @@ struct MenuBarSettingsSection: View {
         case .gpuTemp: return t.menuBarItemGPUTemp
         case .fanRPM: return t.menuBarItemFan
         case .power: return t.menuBarItemPower
+        case .network: return t.menuBarItemNetwork
         case .mode: return t.menuBarItemMode
         }
     }

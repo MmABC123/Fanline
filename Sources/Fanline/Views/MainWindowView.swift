@@ -17,6 +17,7 @@ public struct MainWindowView: View {
             Divider1px(theme: theme)
             VStack(alignment: .leading, spacing: 12) {
                 MetricRow(appState: appState, theme: theme, valueSize: 20, spacing: 18, showsDetails: true)
+                NetworkRow(appState: appState, theme: theme)
                 InsightRow(appState: appState, theme: theme)
             }
             .padding(.horizontal, 18)

@@ -190,6 +190,39 @@ struct MetricRow: View {
     }
 }
 
+/// Current download and upload speed on one line, under the metric tiles.
+struct NetworkRow: View {
+    @ObservedObject var appState: AppState
+    let theme: MmTheme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(appState.t.network)
+                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                .tracking(1)
+                .foregroundStyle(theme.soft)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            rate("↓", appState.network?.download)
+            rate("↑", appState.network?.upload)
+        }
+    }
+
+    /// `ByteRateFormat.full` is always 8 characters, so the monospaced values never shift.
+    private func rate(_ arrow: String, _ bytesPerSecond: Double?) -> some View {
+        HStack(spacing: 3) {
+            Text(arrow)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(theme.accent)
+            Text(ByteRateFormat.full(bytesPerSecond))
+                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(theme.ink)
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+}
+
 /// Fan header + slider (or unlock button / fanless note).
 struct FanControlSection: View {
     @ObservedObject var appState: AppState

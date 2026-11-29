@@ -123,10 +123,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Text and fixed width of the status item; called after every state change.
     private func updateTitle() {
         guard let item = statusItem, let button = item.button else { return }
-        let text = appState.menuBarItems.isEmpty ? "" : " " + appState.menuBarText
-        if button.title != text { button.title = text }
+        let text = NSMutableAttributedString()
+        if !appState.menuBarItems.isEmpty {
+            text.append(NSAttributedString(string: " ", attributes: [.font: MenuBarFormat.font]))
+            text.append(appState.menuBarText)
+        }
+        if !button.attributedTitle.isEqual(to: text) { button.attributedTitle = text }
         if button.image == nil { button.image = MenuBarFormat.gaugeIcon }
-        button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
+        button.imagePosition = text.length == 0 ? .imageOnly : .imageLeading
         let width = appState.menuBarWidth
         if item.length != width { item.length = width }
     }

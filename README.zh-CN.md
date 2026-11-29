@@ -34,7 +34,7 @@
 
 <p align="center"><sub>每个模式都是一条从 CPU 温度（40–95°C）到风扇转速的曲线，橙色的末段是两个曲线模式共用的高温压制。</sub></p>
 
-一个极简的原生 macOS 菜单栏工具，只做两件事：**看清 Mac 在干什么**（温度、功耗、内存压力、谁在发热），以及**决定风扇怎么转**。零第三方依赖，要求 macOS 14+、Apple Silicon。
+一个极简的原生 macOS 菜单栏工具，只做两件事：**看清 Mac 在干什么**（温度、功耗、内存压力、网速、谁在发热），以及**决定风扇怎么转**。零第三方依赖，要求 macOS 14+、Apple Silicon。
 
 > [!WARNING]
 > **个人项目，风险自负。**
@@ -105,7 +105,8 @@ zsh ~/Fanline/scripts/uninstall.sh
   - 电池供电：手动档在拔电时交还系统；冷静/清凉在电池下暂停（可照常选择），接上电源自动恢复。
   - 退出或终止 App 时交还 macOS 原生温控；无风扇机型（如 MacBook Air）自动切换为纯监控模式。
 - **渐进式信息展示**：
-  - 菜单栏读数自由组合：CPU、内存、CPU/GPU 温度、风扇转速、功耗、风扇模式任意勾选，保留 简 / 中 / 全 快速预设，主窗口里实时预览；宽度固定零抖动，太宽时提示刘海屏可能挡住。
+  - 菜单栏读数自由组合：CPU、内存、CPU/GPU 温度、风扇转速、功耗、网速（`↓1.2M ↑340K`）、风扇模式任意勾选，保留 简 / 中 / 全 快速预设，主窗口里实时预览；宽度固定零抖动，太宽时提示刘海屏可能挡住。
+  - **网速**：弹窗和主窗口的读数下方显示当前下载 / 上传速度，统计 Wi-Fi、以太网等物理网卡（不计 VPN 隧道和本机回环，避免重复计算），单位与「活动监视器」一致（十进制）。
   - 左键弹窗快速查看与调节；右键或点 `↗` 打开可置顶主窗口，含 **近 5 分钟温度/风扇/降频曲线**、**GPU 使用率**与 **整机实时功耗（W）**。
   - **可交互发热源**：机器空闲时自动隐藏，发热时显示头号高耗进程，点击展开 Top 3，支持一键切换、退出或强退。
 - **轻量**：每 2 秒采样一次，只在需要时做耗时的事（闲置时不扫描进程、缓存 SMC 传感器信息、HID 传感器只作后备）。主窗口开着时约占单核 1–2%。
@@ -191,7 +192,7 @@ Sources/
     ├── L10n.swift           中/英文案表
     ├── Snapshot.swift       `--snapshot`：生成 README 图片
     ├── Services/            FanCurveControllers（冷静/清凉参数）、FanControlService、
-    │                        SystemMonitorService、ProcessSampler
+    │                        SystemMonitorService、NetworkMonitorService、ProcessSampler
     └── Views/               MenuBarPopoverView、MainWindowView、Components、
                              FanCurveChart、MenuBarSettingsSection、MmDesignSystem
 scripts/
