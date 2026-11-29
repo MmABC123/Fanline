@@ -58,7 +58,7 @@ private struct SlewLimiter {
         holdRemaining = max(holdRemaining, seconds)
     }
 
-    /// Starts at `value` and holds it for `hold` seconds, so a mode switch doesn't immediately dip the fan.
+    /// Starts at `value` and holds it for `hold` seconds before it may fall.
     mutating func reset(to value: Double, hold: TimeInterval = 0) {
         output = min(max(value, 0), 1)
         holdRemaining = hold
@@ -131,8 +131,9 @@ struct ChassisFanProfile {
 }
 
 /// Chassis-first fan control shared by Cool and Chill: always drives the fans (never hands back to macOS),
-/// never stops them, changes speed gradually, and steers mainly by interior heat and a slow CPU average,
-/// with a long-term trim on palm rest / battery temperature.
+/// never stops them, changes speed gradually (apart from a quick move right after a mode switch), and
+/// steers mainly by interior heat and a slow CPU average, with a long-term trim on palm rest / battery
+/// temperature.
 ///
 /// Both profiles share one high-temperature layer: once a ~10s-smoothed CPU peak (including `TCMz`)
 /// reaches `hotCelsius`, the raw peak sits at or above `fastHotCelsius` for `fastHotSamples` samples
@@ -166,13 +167,19 @@ struct ChassisFanController {
     private var fastHotCount = 0
     private var trim = 0.0
     private var isHot = false
+    private var isTransitioning = false
     private var slew = SlewLimiter()
 
     init(profile: ChassisFanProfile) {
         self.profile = profile
     }
 
-    /// Starts from the fan's current position (holding it briefly) so switching modes doesn't jump.
+    /// Speed of the transition after a reset, both ways: 0 → 100% in 20 s.
+    static let transitionPerSecond = 0.05
+
+    /// Starts from the fan's current position and moves to this mode's target at `transitionPerSecond`,
+    /// with no hold. A mode switch is a deliberate choice, so it shouldn't wait out the anti-hunting
+    /// ramp (which took over two minutes to come down from 80%). Once it lands, the normal ramp takes over.
     mutating func reset(startingAt ratio: Double) {
         cpuSmoothed = nil
         internalSmoothed = nil
@@ -182,7 +189,8 @@ struct ChassisFanController {
         fastHotCount = 0
         trim = 0
         isHot = false
-        slew.reset(to: ratio, hold: profile.holdBeforeFall)
+        isTransitioning = true
+        slew.reset(to: ratio)
     }
 
     /// Returns the fan ratio (0...1) to run at.
@@ -215,6 +223,7 @@ struct ChassisFanController {
         }
 
         if input.isEmergency {
+            isTransitioning = false
             slew.reset(to: 1, hold: Self.hotExitHold)
             return 1
         }
@@ -225,6 +234,15 @@ struct ChassisFanController {
         var target = isHot ? max(heat, Self.hotCurve(slowPeak)) : min(heat, profile.noiseCap)
         target = min(max(target + trim, profile.floor), 1.0)
 
+        if isTransitioning {
+            let output = slew.step(toward: target, risePerSecond: Self.transitionPerSecond,
+                                   fallPerSecond: Self.transitionPerSecond, holdBeforeFall: 0, dt: dt)
+            if abs(output - target) < 1e-6 {
+                isTransitioning = false
+                slew.hold(atLeast: profile.holdBeforeFall)
+            }
+            return output
+        }
         return slew.step(
             toward: target,
             risePerSecond: profile.risePerSecond * (isHot ? 4 : 1),
