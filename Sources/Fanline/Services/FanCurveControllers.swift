@@ -14,6 +14,8 @@ struct FanControlInputs {
     var gpuUsage: Double
     /// macOS thermal state is `serious` or worse.
     var isThrottling: Bool
+    /// The app's 95°C safety net has tripped: run at full speed until it clears.
+    var isEmergency: Bool
     /// Seconds since the previous sample.
     var interval: TimeInterval
 }
@@ -133,13 +135,20 @@ struct ChassisFanProfile {
 /// with a long-term trim on palm rest / battery temperature.
 ///
 /// Both profiles share one high-temperature layer: once a ~10s-smoothed CPU peak (including `TCMz`)
-/// reaches `hotCelsius`, or macOS is throttling, the noise cap goes away, a floor from `hotCurve`
-/// applies, and the fan ramps 4× faster. It stays on until the peak drops below `hotExitCelsius`, then
-/// holds the speed for `hotExitHold` before easing down — without that gap a peak hovering at the
-/// threshold made the fan swing between ~48% and ~76% every minute. While hot, the speed follows a
-/// slower (~40s) view of the peak, because `TCMz` spikes ±5°C from second to second.
+/// reaches `hotCelsius`, the raw peak sits at or above `fastHotCelsius` for `fastHotSamples` samples
+/// in a row (a sudden spike, which the smoothing would only notice ~10s later), or macOS is throttling,
+/// the noise cap goes away, a floor from `hotCurve` applies, and the fan ramps 4× faster. It stays on
+/// until the peak drops below `hotExitCelsius`, then holds the speed for `hotExitHold` before easing
+/// down — without that gap a peak hovering at the threshold made the fan swing between ~48% and ~76%
+/// every minute. While hot, the speed follows the smoothed peak straight up but lets it fall only over
+/// ~40s, so `TCMz` jitter (±5°C from second to second) can't pull the fan up and down.
+///
+/// When the app's 95°C safety net trips (`isEmergency`), the fan goes straight to full speed and
+/// stays there; once it clears, the hot layer eases it down after `hotExitHold`.
 struct ChassisFanController {
     static let hotCelsius = 85.0
+    static let fastHotCelsius = 92.0
+    static let fastHotSamples = 2
     static let hotExitCelsius = 80.0
     static let hotExitHold: TimeInterval = 60
     static let hotCurve = LinearCurve(points: [(85, 0.60), (95, 1.0)])
@@ -154,6 +163,7 @@ struct ChassisFanController {
     private var loadSmoothed: Double?
     private var peakSmoothed: Double?
     private var slowPeakSmoothed: Double?
+    private var fastHotCount = 0
     private var trim = 0.0
     private var isHot = false
     private var slew = SlewLimiter()
@@ -169,6 +179,7 @@ struct ChassisFanController {
         loadSmoothed = nil
         peakSmoothed = nil
         slowPeakSmoothed = nil
+        fastHotCount = 0
         trim = 0
         isHot = false
         slew.reset(to: ratio, hold: profile.holdBeforeFall)
@@ -182,24 +193,36 @@ struct ChassisFanController {
         let load = smooth(&loadSmoothed, max(input.cpuUsage, input.gpuUsage), tau: 20, dt: dt)
         let rawPeak = max(input.cpuPeak, input.cpuHotspot, input.cpuAverage)
         let peak = rawPeak > 0 ? smooth(&peakSmoothed, rawPeak, tau: 10, dt: dt) : 0
-        let slowPeak = rawPeak > 0 ? smooth(&slowPeakSmoothed, rawPeak, tau: 40, dt: dt) : 0
+        var slowPeak = 0.0
+        if rawPeak > 0 {
+            // Rises with the 10s view, falls over ~40s.
+            slowPeak = max(smooth(&slowPeakSmoothed, rawPeak, tau: 40, dt: dt), peak)
+            slowPeakSmoothed = slowPeak
+        }
+        fastHotCount = rawPeak >= Self.fastHotCelsius ? fastHotCount + 1 : 0
 
-        if input.isThrottling || peak >= Self.hotCelsius {
+        if input.isEmergency || input.isThrottling || peak >= Self.hotCelsius
+            || fastHotCount >= Self.fastHotSamples {
             isHot = true
         } else if isHot && peak < Self.hotExitCelsius {
             isHot = false
             slew.hold(atLeast: Self.hotExitHold)
+        }
+
+        if input.chassis > 0 {
+            trim += (input.chassis - profile.chassisTarget) * Self.trimPerDegreeSecond * dt
+            trim = min(max(trim, 0), Self.maxTrim)
+        }
+
+        if input.isEmergency {
+            slew.reset(to: 1, hold: Self.hotExitHold)
+            return 1
         }
         var heat = max(profile.cpuCurve(cpu), interior > 0 ? profile.internalCurve(interior) : 0)
         if let loadCurve = profile.loadCurve {
             heat = max(heat, loadCurve(load))
         }
         var target = isHot ? max(heat, Self.hotCurve(slowPeak)) : min(heat, profile.noiseCap)
-
-        if input.chassis > 0 {
-            trim += (input.chassis - profile.chassisTarget) * Self.trimPerDegreeSecond * dt
-            trim = min(max(trim, 0), Self.maxTrim)
-        }
         target = min(max(target + trim, profile.floor), 1.0)
 
         return slew.step(

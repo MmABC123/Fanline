@@ -92,7 +92,7 @@ public struct Strings: Sendable {
     public let errCommand: @Sendable (String) -> String
     public let emergency: @Sendable (Int) -> String
     /// (current °C, resume below °C)
-    public let emergencyPaused: @Sendable (Int, Int) -> String
+    public let emergencyFullSpeed: @Sendable (Int, Int) -> String
     public let batteryAutoFan: String
     public let batteryPaused: String
     public let launchAtLoginFailed: @Sendable (String) -> String
@@ -157,7 +157,7 @@ public struct Strings: Sendable {
         errAuthorization: { "Authorization didn't finish: \($0)" },
         errCommand: { "Fan command failed: \($0)" },
         emergency: { "Reached \($0)°C — handed fans back to macOS" },
-        emergencyPaused: { "Reached \($0)°C — macOS has the fans until it's below \($1)°C" },
+        emergencyFullSpeed: { "Reached \($0)°C — fans at full speed until it's below \($1)°C" },
         batteryAutoFan: "Switched to battery — handed fans back to macOS",
         batteryPaused: "On battery — macOS has the fans until you plug in",
         launchAtLoginFailed: { "Couldn't change launch at login: \($0)" }
@@ -223,7 +223,7 @@ public struct Strings: Sendable {
         errAuthorization: { "授权未完成：\($0)" },
         errCommand: { "风扇指令失败：\($0)" },
         emergency: { "温度达到 \($0)°C，已交还系统自动温控" },
-        emergencyPaused: { "温度达到 \($0)°C，暂由系统温控，降到 \($1)°C 以下后恢复" },
+        emergencyFullSpeed: { "温度达到 \($0)°C，风扇全速，降到 \($1)°C 以下后恢复曲线" },
         batteryAutoFan: "已切换电池供电，风扇交还系统自动温控",
         batteryPaused: "电池供电中，暂由系统温控，接上电源后恢复",
         launchAtLoginFailed: { "开机启动设置失败：\($0)" }

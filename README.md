@@ -97,11 +97,11 @@ It hands the fan back to macOS, then removes the app, the fan helper (asks for y
   - **Auto**: macOS manages the fan.
   - **Cool**: keep the case from warming up, quietly. On AC it's always in control and never stops the fan (hardware minimum). It follows interior heat (`TH0x`, which rises 1–2 minutes before the case does) and a slowly smoothed CPU average, and adds speed slowly if the palm rest or battery goes above `35°C`. Ramps up ≤1%/s, down ≤0.5%/s (holding 30 s after a rise). Quiet cap `60%`.
   - **Chill**: a cooler case in exchange for more fan noise. Always ≥`20%`, curves start ~5°C earlier, speeds up ahead of sustained CPU/GPU load, palm-rest target `33°C`. Ramps up ≤2%/s, down ≤0.5%/s (holding 60 s). Cap `80%`.
-  - Cool and Chill share one high-temperature layer: when the CPU peak (including the `TCMz` hottest-core sensor, ~10 s smoothed) reaches `85°C` or macOS starts throttling, the cap goes away, a floor of 85°C→60% / 95°C→100% applies (following a ~40 s smoothed peak), and the fan ramps 4× faster. It only lets go below `80°C`, then holds for 60 s, so it doesn't swing around the threshold.
+  - Cool and Chill share one high-temperature layer: when the CPU peak (including the `TCMz` hottest-core sensor, ~10 s smoothed) reaches `85°C`, the raw peak reads `92°C` or more twice in a row (a sudden spike), or macOS starts throttling, the cap goes away, a floor of 85°C→60% / 95°C→100% applies (following the peak straight up, easing down over ~40 s), and the fan ramps 4× faster. It only lets go below `80°C`, then holds for 60 s, so it doesn't swing around the threshold.
   - **Manual**: pick a fixed speed with the slider.
   - Percentages are positions between minimum and maximum RPM (0% = minimum RPM, still spinning).
 - **Safety nets**:
-  - CPU peak (including `TCMz`) at or above `95°C` for ~6 s: Manual hands the fan back to macOS; Cool/Chill stay selected but pause, and resume below `85°C`.
+  - CPU peak (including `TCMz`) at or above `95°C` for ~6 s: Manual hands the fan back to macOS; Cool/Chill go straight to full speed (macOS itself lets the chip sit near 100°C with a slow fan) and return to their curve below `85°C`.
   - On battery: Manual hands back to macOS when you unplug; Cool/Chill pause while on battery (you can still select them) and resume when you plug in.
   - Quitting or killing the app hands the fan back to macOS. Fanless Macs (e.g. MacBook Air) get monitoring only.
 - **Glanceable first, details on demand**:
