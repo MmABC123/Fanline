@@ -15,6 +15,8 @@
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
+<p align="center"><a href="#install"><b>⬇ Install (about 5 minutes)</b></a> · <a href="#uninstall">Uninstall</a></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-en-dark.png">
@@ -38,9 +40,54 @@ A tiny native macOS menu bar app for two things: **seeing what your Mac is doing
 > **Personal project, use at your own risk.**
 > - Only tested on a **MacBook Pro 14" M3 (Mac15,3, single fan)**. Other models may use different SMC sensor names, so readings and fan behavior may be off.
 > - The first time you enable fan control, it installs a **setuid-root helper** (`mm-smc-helper`) with administrator rights; from then on it can write to the SMC to change fan speed. Read the source before you use it.
-> - Build it yourself from source. There's no signed or notarized download, no promise of maintenance, and no support.
+> - You build it yourself from source ([steps below](#install), no coding needed). There's no signed or notarized download, no promise of maintenance, and no support.
 >
 > **Ran into a problem, or have a different Mac?** Instead of waiting for a fix, point an AI coding assistant (Claude Code or similar) at this repo and have it adapt the code for you. The project is small (~3k lines), dependency-free, and ships with the tooling to read your Mac's sensors.
+
+---
+
+## Install
+
+You need an Apple Silicon Mac (M1 or later) on macOS 14 Sonoma or newer. It takes about 5 minutes: you paste two commands into Terminal, and no coding is involved.
+
+**1. Open Terminal.** Press `⌘ Space`, type `Terminal`, press Return.
+
+**2. Install Apple's Command Line Tools** (the free compiler from Apple). Paste this and press Return, then click **Install** in the window that pops up and wait for it to finish. If it says the tools are already installed, go on to step 3.
+
+```bash
+xcode-select --install
+```
+
+**3. Download, build and install Fanline.** This puts the source in a `Fanline` folder in your home folder, builds the app and copies it to Applications:
+
+```bash
+git clone https://github.com/MmABC123/Fanline.git ~/Fanline && zsh ~/Fanline/scripts/install.sh
+```
+
+**4. Turn on fan control.** Fanline opens in the menu bar at the top right of the screen. Click its icon, click **Unlock fan control** and enter your Mac login password once (that installs the small helper allowed to change fan speed), then pick a fan mode.
+
+**Update** to the latest version later:
+
+```bash
+git -C ~/Fanline pull && zsh ~/Fanline/scripts/install.sh
+```
+
+<details>
+<summary><b>Or let an AI assistant install it for you</b></summary>
+
+If you use Claude Code or a similar AI coding assistant, paste this to it:
+
+> Install Fanline from https://github.com/MmABC123/Fanline on my Mac: make sure Apple's Command Line Tools are installed, clone the repo to ~/Fanline, read scripts/install.sh, then run it. Tell me what each step does before you run it.
+
+</details>
+
+### Uninstall
+
+```bash
+zsh ~/Fanline/scripts/uninstall.sh
+```
+
+It hands the fan back to macOS, then removes the app, the fan helper (asks for your password) and Fanline's settings. Afterwards you can delete the `~/Fanline` folder.
 
 ---
 
@@ -88,14 +135,16 @@ Whatever you change, keep the safety nets: the shared high-temperature layer, th
 
 ---
 
-## Build and run
+## Development
+
+Build the app in place and run it from the repo, without copying it to Applications:
 
 ```bash
 zsh scripts/build_app.sh
 open Fanline.app
 ```
 
-The first time you enable fan control, click "Unlock fan control" and enter your administrator password once. The app installs `mm-smc-helper` into `/Library/PrivilegedHelperTools/` (setuid root), and all SMC writes go through it from then on.
+The first time you enable fan control, click "Unlock fan control" and enter your administrator password once. The app installs `mm-smc-helper` as `/Library/PrivilegedHelperTools/com.fiveamai.mm-smc-helper` (setuid root), and all SMC writes go through it from then on. The app never replaces an installed helper; `scripts/install.sh` refreshes it when the newly built one differs.
 
 Check sensors and fans from the command line:
 
@@ -109,7 +158,7 @@ Regenerate the README images (popover and window in English/Chinese, light/dark,
 ./Fanline.app/Contents/MacOS/Fanline --snapshot docs/images 300
 ```
 
-## Package a DMG (for your own machines)
+### Package a DMG (for your own machines)
 
 ```bash
 zsh scripts/package_dmg.sh 1.0.0
@@ -148,7 +197,9 @@ Sources/
 scripts/
 ├── build_app.sh             Native build that produces Fanline.app
 ├── generate_icon.swift      Generates the full-size AppIcon.icns
-└── package_dmg.sh           Packages a DMG
+├── install.sh               Builds, installs to Applications, refreshes the helper
+├── package_dmg.sh           Packages a DMG
+└── uninstall.sh             Removes the app, the helper and its settings
 ```
 
 > The build script calls the Command Line Tools `swiftc` directly, without the SwiftUI macro plugins, so views don't use `@State`; all UI state lives in `AppState`.

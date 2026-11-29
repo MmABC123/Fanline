@@ -15,6 +15,8 @@
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
+<p align="center"><a href="#安装"><b>⬇ 安装（约 5 分钟）</b></a> · <a href="#卸载">卸载</a></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-zh-dark.png">
@@ -38,9 +40,54 @@
 > **个人项目，风险自负。**
 > - 只在 **MacBook Pro 14" M3（Mac15,3，单风扇）** 上测试过。其他机型的 SMC 传感器名可能不同，温度读数和风扇策略可能不准确。
 > - 首次开启风扇控制时会以管理员权限安装一个 **setuid root 的辅助程序**（`mm-smc-helper`），之后它可以直接写 SMC 改风扇转速。使用前请先阅读源码。
-> - 需要自行从源码编译；不提供签名或公证过的安装包，不保证维护，也不提供支持。
+> - 需要自行从源码编译（[步骤见下方](#安装)，不需要会写代码）；不提供签名或公证过的安装包，不保证维护，也不提供支持。
 >
 > **遇到问题，或者你的 Mac 不是同一款？** 与其等别人修，不如直接让你的 AI 编程助手（Claude Code 等）接入这个仓库帮你改。项目很小（约 3 千行）、零依赖，读取本机传感器的工具也都在仓库里。
+
+---
+
+## 安装
+
+需要 Apple 芯片的 Mac（M1 及更新），系统 macOS 14 Sonoma 或更新。全程约 5 分钟：往「终端」里粘贴两条命令就行，不需要会写代码。
+
+**1. 打开「终端」。** 按 `⌘ 空格`，输入「终端」（或 `Terminal`），按回车。
+
+**2. 安装 Apple 命令行工具**（Apple 免费提供的编译器）。粘贴下面这行并按回车，在弹出的窗口里点「安装」，等它装完。如果提示已经安装过，直接进行第 3 步。
+
+```bash
+xcode-select --install
+```
+
+**3. 下载、编译并安装 Fanline。** 这条命令会把源码放到个人文件夹下的 `Fanline` 文件夹，编译 App 并复制到「应用程序」：
+
+```bash
+git clone https://github.com/MmABC123/Fanline.git ~/Fanline && zsh ~/Fanline/scripts/install.sh
+```
+
+**4. 开启风扇控制。** Fanline 会出现在屏幕右上角的菜单栏里。点开它，点「解锁风扇控制」并输入一次 Mac 开机密码（这一步会安装一个有权限修改风扇转速的小辅助程序），然后选一个风扇模式。
+
+以后想**更新**到最新版：
+
+```bash
+git -C ~/Fanline pull && zsh ~/Fanline/scripts/install.sh
+```
+
+<details>
+<summary><b>或者，让 AI 助手帮你装</b></summary>
+
+如果你在用 Claude Code 等 AI 编程助手，把这段话发给它：
+
+> 帮我在这台 Mac 上安装 https://github.com/MmABC123/Fanline ：先确认已安装 Apple 命令行工具，把仓库克隆到 ~/Fanline，读一遍 scripts/install.sh 再运行它。每一步运行前先告诉我它要做什么。
+
+</details>
+
+### 卸载
+
+```bash
+zsh ~/Fanline/scripts/uninstall.sh
+```
+
+它会先把风扇交还 macOS，然后删除 App、风扇辅助程序（需要输入密码）和 Fanline 的设置。之后可以把 `~/Fanline` 文件夹也删掉。
 
 ---
 
@@ -88,14 +135,16 @@ Fanline 自己的模式就是这么来的：我们读出测试机上全部的温
 
 ---
 
-## 构建与运行
+## 开发
+
+在仓库里原地编译并运行，不复制到「应用程序」：
 
 ```bash
 zsh scripts/build_app.sh
 open Fanline.app
 ```
 
-首次开启风扇控制时，点击「解锁风扇控制」输入一次管理员密码。App 会将 `mm-smc-helper` 安装到 `/Library/PrivilegedHelperTools/`（setuid root），之后所有 SMC 写入均通过该辅助工具完成。
+首次开启风扇控制时，点击「解锁风扇控制」输入一次管理员密码。App 会将 `mm-smc-helper` 安装为 `/Library/PrivilegedHelperTools/com.fiveamai.mm-smc-helper`（setuid root），之后所有 SMC 写入均通过该辅助工具完成。App 不会替换已安装的辅助程序；新编译的版本有变化时，由 `scripts/install.sh` 负责更新。
 
 命令行查看传感器与风扇状态：
 
@@ -109,7 +158,7 @@ open Fanline.app
 ./Fanline.app/Contents/MacOS/Fanline --snapshot docs/images 300
 ```
 
-## 打包 DMG（给自己的电脑用）
+### 打包 DMG（给自己的电脑用）
 
 ```bash
 zsh scripts/package_dmg.sh 1.0.0
@@ -148,7 +197,9 @@ Sources/
 scripts/
 ├── build_app.sh             原生编译并生成 Fanline.app
 ├── generate_icon.swift      生成全尺寸 AppIcon.icns
-└── package_dmg.sh           一键打包 DMG
+├── install.sh               编译、安装到「应用程序」、更新辅助程序
+├── package_dmg.sh           一键打包 DMG
+└── uninstall.sh             删除 App、辅助程序和设置
 ```
 
 > 构建脚本直接调用 Command Line Tools 的 `swiftc`，无 SwiftUI 宏插件依赖，因此视图内不使用 `@State`，界面状态统一由 `AppState` 管理。
