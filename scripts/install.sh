@@ -70,5 +70,9 @@ if [[ -e "$HELPER" ]] && ! cmp -s "$NEW_HELPER" "$HELPER"; then
 fi
 
 open "$DEST"
+if [[ -e "$HELPER" ]]; then
+  say "Done. Fanline is in your menu bar (top right of the screen)." "完成。Fanline 在屏幕右上角的菜单栏里。"
+  exit 0
+fi
 say "Done. Fanline is in your menu bar (top right of the screen). To let it control the fan, click \"Unlock fan control\" and enter your Mac password once." \
     "完成。Fanline 在屏幕右上角的菜单栏里。想让它控制风扇，点「解锁风扇控制」并输入一次 Mac 开机密码。"
