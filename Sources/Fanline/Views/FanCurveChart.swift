@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The active mode as one hairline: smoothed CPU average → fan speed, exactly the curve the controller
-/// follows. The slope is drawn in the accent color and the wall (from the mode's setpoint) in terracotta.
+/// follows. The slope is drawn in the accent color and the climb to full speed (from the mode's setpoint) in terracotta.
 /// macOS Auto, as measured, is a dashed reference behind it. The dot is where the fan really is; when
 /// the case or interior adds speed, a short tick from the curve up to `curve + lift` shows how much.
 struct FanCurveChart: View {
@@ -120,7 +120,7 @@ struct FanCurveChart: View {
         for i in from..<to {
             let p0 = points[max(i - 1, 0)], p1 = points[i], p2 = points[i + 1], p3 = points[min(i + 2, points.count - 1)]
             // Control points kept within the span's own height, so the curve never overshoots at a kink
-            // (the start of a wall) and stays true to the piecewise-linear curve it draws.
+            // (where the climb starts) and stays true to the piecewise-linear curve it draws.
             let lo = min(p1.y, p2.y), hi = max(p1.y, p2.y)
             let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: min(max(p1.y + (p2.y - p0.y) / 6, lo), hi))
             let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: min(max(p2.y - (p3.y - p1.y) / 6, lo), hi))

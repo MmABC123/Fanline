@@ -29,7 +29,7 @@ public final class AppState: ObservableObject {
     /// Once the hottest CPU sensor stays at or above this, manual mode hands the fans back to macOS and a
     /// curve mode runs them at full speed. macOS itself lets the CPU average sit near 97°C with peaks of
     /// 106–110°C before its fans speed up (measured on an M3 MacBook Pro 14), so a lower threshold would
-    /// trip during ordinary heavy work; the curve modes' own walls (85/90°C) do the everyday holding.
+    /// trip during ordinary heavy work; the curve modes' own climbs (from 85/90°C) do the everyday work.
     public static let emergencyCelsius: Double = 105
     /// Consecutive samples (~10s) at or above `emergencyCelsius` before acting, so peak spikes
     /// (common on M-series P-cores under load) don't kick the user out of their mode.

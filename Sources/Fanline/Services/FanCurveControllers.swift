@@ -82,14 +82,16 @@ private struct SlewLimiter {
 /// One curve mode. The fan speed is `curve(smoothed CPU average) + lift`, and that curve is exactly what
 /// the app draws, so the live dot sits on it (or above it by the lift, which the chart marks).
 ///
-/// Each curve has two parts. Below `setpoint` it's a gentle slope. From `setpoint` it turns into a steep
-/// wall, so the fan does whatever it takes to keep the CPU there. That wall is how macOS's own Auto mode
-/// works too, only Auto puts it around 97°C and keeps the fan near idle until then (measured on an M3
-/// MacBook Pro 14, see `autoReference`). Both modes put the wall earlier, so they're always more active.
+/// Each curve has two parts. Below `setpoint` it's a gentle slope. From `setpoint` it climbs harder and
+/// harder, reaching full speed 10–14°C later. macOS's own Auto mode is the extreme version: near idle
+/// until ~97°C, then a wall to full speed within a few degrees (measured on an M3 MacBook Pro 14, see
+/// `autoReference`). Both modes start climbing earlier and more gently, so they're always more active
+/// than Auto without its sudden jump. (A steeper wall wouldn't buy much: on the dev Mac full speed vs.
+/// idle is worth only ~4–8°C of CPU temperature.)
 struct FanModeProfile {
-    /// Smoothed CPU average → fan ratio, flat at the ends. The wall starts at `setpoint`.
+    /// Smoothed CPU average → fan ratio, flat at the ends. The climb starts at `setpoint`.
     let curve: LinearCurve
-    /// Where the curve turns into the wall: the CPU average this mode holds under sustained load.
+    /// Where the slope ends and the climb to full speed begins (drawn in terracotta from here).
     let setpoint: Double
     /// Palm rest / battery above this slowly adds speed (1°C over for one minute adds 1.5%).
     let chassisTarget: Double
@@ -101,9 +103,10 @@ struct FanModeProfile {
     let fallPerSecond: Double
     let holdBeforeFall: TimeInterval
 
-    /// Cool: always spinning and quiet, holds the CPU at 90°C (Auto lets it reach ~97°C).
+    /// Cool: always spinning and quiet; from 90°C it climbs gradually to full speed at 104°C, where Auto
+    /// would only just be jumping off idle.
     static let cool = FanModeProfile(
-        curve: LinearCurve(points: [(60, 0), (85, 0.35), (90, 0.40), (95, 1.0)]),
+        curve: LinearCurve(points: [(60, 0), (85, 0.35), (90, 0.42), (95, 0.60), (100, 0.82), (104, 1.0)]),
         setpoint: 90,
         chassisTarget: 35,
         interiorLift: nil,
@@ -113,11 +116,11 @@ struct FanModeProfile {
         holdBeforeFall: 30
     )
 
-    /// Chill: a cool case first, noise second. ≥25%, a higher slope, holds the CPU at 85°C, and adds up
-    /// to 30% as soon as the interior or the palm rest warms up. The slope tops out at 45% by 80°C
-    /// (it was 55%, which sounded too loud in everyday use around 70°C).
+    /// Chill: a cool case first, noise second. ≥25%, a higher slope, climbs from 85°C to full speed at
+    /// 100°C, and adds up to 30% as soon as the interior or the palm rest warms up. The slope tops out at
+    /// 45% by 80°C (it was 55%, which sounded too loud in everyday use around 70°C).
     static let chill = FanModeProfile(
-        curve: LinearCurve(points: [(50, 0.25), (80, 0.45), (85, 0.52), (90, 1.0)]),
+        curve: LinearCurve(points: [(50, 0.25), (80, 0.45), (85, 0.52), (90, 0.64), (95, 0.80), (100, 1.0)]),
         setpoint: 85,
         chassisTarget: 32,
         interiorLift: LinearCurve(points: [(42, 0), (47, 0.20)]),
@@ -150,7 +153,7 @@ struct FanModeProfile {
 struct FanModeController {
     /// Smoothing of the CPU average the curve reads. The raw average jumps ±5°C from one sample to the
     /// next; at 8 s the fan followed that by several percent. 20 s keeps it steady and still lets the
-    /// wall respond within ~15 s (the rise rate is the tighter limit anyway).
+    /// climb respond within ~15 s (the rise rate is the tighter limit anyway).
     static let cpuSmoothing: TimeInterval = 20
     /// 1°C over the chassis target for one minute adds 1.5%.
     static let trimPerDegreeSecond = 0.00025
