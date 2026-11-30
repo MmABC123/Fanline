@@ -104,7 +104,7 @@ It hands the fan back to macOS, then removes the app, the fan helper (asks for y
   - **Manual**: pick a fixed speed with the slider.
   - Percentages are positions between minimum and maximum RPM (0% = minimum RPM, still spinning).
 - **Safety nets**:
-  - CPU peak (including `TCMz`) at or above `105°C` for ~10 s: Manual hands the fan back to macOS; Cool/Chill go straight to full speed and return to their curve below `95°C`. (macOS itself lets the CPU average sit near 97°C with peaks of 106–110°C, so a lower threshold would trip during ordinary heavy work.)
+  - CPU peak (including `TCMz`) at or above `105°C` for ~10 s: every mode the app drives goes straight to full speed and returns to its curve, or to your manual level, below `95°C`. Manual stays Manual: handing the fan back to macOS would slow it down, since Auto barely spins until about 97°C. (macOS itself lets the CPU average sit near 97°C with peaks of 106–110°C, so a lower threshold would trip during ordinary heavy work.)
   - On battery: Manual hands back to macOS when you unplug; Cool/Chill pause while on battery (you can still select them) and resume when you plug in.
   - Quitting or killing the app hands the fan back to macOS. Fanless Macs (e.g. MacBook Air) get monitoring only.
 - **Glanceable first, details on demand**:

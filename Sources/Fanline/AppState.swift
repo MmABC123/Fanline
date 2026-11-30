@@ -9,7 +9,8 @@ import SMCKit
 /// Something the popover/window should tell the user. Stored as data so it re-renders in the current language.
 public enum StatusMessage: Equatable, Sendable {
     case fan(FanCommandError)
-    case emergency(celsius: Int)
+    /// Manual mode is running the fans at full speed until the Mac cools down, then back to its level.
+    case emergencyManual(celsius: Int)
     /// A curve mode is running the fans at full speed until the Mac cools down.
     case emergencyFullSpeed(celsius: Int)
     case batteryAutoFan
@@ -26,15 +27,16 @@ public final class AppState: ObservableObject {
     /// never writes to the fans and never saves preferences, so it can run beside the real instance.
     public static var isSnapshotMode = false
 
-    /// Once the hottest CPU sensor stays at or above this, manual mode hands the fans back to macOS and a
-    /// curve mode runs them at full speed. macOS itself lets the CPU average sit near 97°C with peaks of
+    /// Once the hottest CPU sensor stays at or above this, every mode the app drives runs the fans at full
+    /// speed (manual included: handing back to macOS would slow them, since Auto idles until ~97°C). macOS itself lets the CPU average sit near 97°C with peaks of
     /// 106–110°C before its fans speed up (measured on an M3 MacBook Pro 14), so a lower threshold would
     /// trip during ordinary heavy work; the curve modes' own climbs (from 85/90°C) do the everyday work.
     public static let emergencyCelsius: Double = 105
     /// Consecutive samples (~10s) at or above `emergencyCelsius` before acting, so peak spikes
     /// (common on M-series P-cores under load) don't kick the user out of their mode.
     public static let emergencySampleThreshold = 5
-    /// A curve mode at emergency full speed goes back to its curve once the hottest sensor drops below this.
+    /// A mode at emergency full speed goes back to its curve or manual level once the hottest sensor
+    /// drops below this.
     public static let emergencyResumeCelsius: Double = 95
     public static let sampleInterval: TimeInterval = 2
     /// GPU sensors can briefly report a placeholder while the GPU idles; keep showing the last real
@@ -136,6 +138,8 @@ public final class AppState: ObservableObject {
     private var lastGPUReading: (celsius: Double, at: Date)?
     private var isSamplingProcesses = false
     private var isCurveEmergency = false
+    /// Manual mode is at emergency full speed; `manualFanLevel` keeps the level to return to.
+    private var isManualEmergency = false
 
     private init() {
         let defaults = UserDefaults.standard
@@ -249,7 +253,7 @@ public final class AppState: ObservableObject {
         case .fan(.helperMissing): return t.errHelperMissing
         case .fan(.authorizationFailed(let detail)): return t.errAuthorization(detail)
         case .fan(.commandFailed(let detail)): return t.errCommand(detail)
-        case .emergency(let celsius): return t.emergency(celsius)
+        case .emergencyManual(let celsius): return t.emergencyManual(celsius, Int(Self.emergencyResumeCelsius))
         case .emergencyFullSpeed(let celsius): return t.emergencyFullSpeed(celsius, Int(Self.emergencyResumeCelsius))
         case .batteryAutoFan: return t.batteryAutoFan
         case .batteryPaused: return t.batteryPaused
@@ -348,12 +352,22 @@ public final class AppState: ObservableObject {
         hotSampleCount = hottest >= Self.emergencyCelsius ? hotSampleCount + 1 : 0
         if hotSampleCount >= Self.emergencySampleThreshold {
             let celsius = Int(hottest.rounded())
-            if fanMode == .manual {
-                restoreAuto(clearPreference: false)
-                status = .emergency(celsius: celsius)
+            if fanMode == .manual && !isManualEmergency {
+                isManualEmergency = true
+                status = .emergencyManual(celsius: celsius)
+                runFanCommand { $0.setAllFansRatio(1) }
             } else if fanMode.isCurveMode && !isCurveEmergency {
                 isCurveEmergency = true
                 status = .emergencyFullSpeed(celsius: celsius)
+            }
+        }
+
+        if isManualEmergency && hottest < Self.emergencyResumeCelsius {
+            isManualEmergency = false
+            if case .emergencyManual = status { status = nil }
+            if fanMode == .manual {
+                let ratio = manualFanLevel / 100
+                runFanCommand { $0.setAllFansRatio(ratio) }
             }
         }
 
@@ -429,6 +443,7 @@ public final class AppState: ObservableObject {
         fanMode = .auto
         isSmartEngaged = false
         isCurveEmergency = false
+        isManualEmergency = false
         lastSmartWrittenPercent = nil
         smartTargetRatio = 0
         status = nil
@@ -444,6 +459,7 @@ public final class AppState: ObservableObject {
         let wasActivelyControlled = fanMode == .manual || isSmartEngaged
         UserDefaults.standard.set(mode.rawValue, forKey: DefaultsKey.preferredCurveMode)
         fanMode = mode
+        isManualEmergency = false
         curveNeedsReset = true
         isSmartEngaged = false
         lastSmartWrittenPercent = nil
@@ -465,6 +481,8 @@ public final class AppState: ObservableObject {
         lastSmartWrittenPercent = nil
         smartTargetRatio = 0
         manualFanLevel = min(max(level, 0), 100)
+        // Still too hot: remember the new level but keep full speed until the Mac cools down.
+        if isManualEmergency { return }
         status = nil
         let ratio = manualFanLevel / 100
         runFanCommand { $0.setAllFansRatio(ratio) }

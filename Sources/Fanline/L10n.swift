@@ -94,7 +94,8 @@ public struct Strings: Sendable {
     public let errHelperMissing: String
     public let errAuthorization: @Sendable (String) -> String
     public let errCommand: @Sendable (String) -> String
-    public let emergency: @Sendable (Int) -> String
+    /// (current °C, resume below °C)
+    public let emergencyManual: @Sendable (Int, Int) -> String
     /// (current °C, resume below °C)
     public let emergencyFullSpeed: @Sendable (Int, Int) -> String
     public let batteryAutoFan: String
@@ -163,7 +164,7 @@ public struct Strings: Sendable {
         errHelperMissing: "mm-smc-helper not found. Run scripts/build_app.sh first.",
         errAuthorization: { "Authorization didn't finish: \($0)" },
         errCommand: { "Fan command failed: \($0)" },
-        emergency: { "Reached \($0)°C — handed fans back to macOS" },
+        emergencyManual: { "Reached \($0)°C — fans at full speed, back to your setting below \($1)°C" },
         emergencyFullSpeed: { "Reached \($0)°C — fans at full speed until it's below \($1)°C" },
         batteryAutoFan: "Switched to battery — handed fans back to macOS",
         batteryPaused: "On battery — macOS has the fans until you plug in",
@@ -232,7 +233,7 @@ public struct Strings: Sendable {
         errHelperMissing: "找不到 mm-smc-helper，请先运行 scripts/build_app.sh",
         errAuthorization: { "授权未完成：\($0)" },
         errCommand: { "风扇指令失败：\($0)" },
-        emergency: { "温度达到 \($0)°C，已交还系统自动温控" },
+        emergencyManual: { "温度达到 \($0)°C，风扇全速，降到 \($1)°C 以下后恢复手动转速" },
         emergencyFullSpeed: { "温度达到 \($0)°C，风扇全速，降到 \($1)°C 以下后恢复曲线" },
         batteryAutoFan: "已切换电池供电，风扇交还系统自动温控",
         batteryPaused: "电池供电中，暂由系统温控，接上电源后恢复",
