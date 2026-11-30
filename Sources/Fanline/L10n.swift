@@ -73,6 +73,8 @@ public struct Strings: Sendable {
     public let coolRule: String
     public let chillRule: String
     public let curveMacOS: String
+    /// Chart label for the extra speed the case / interior adds, in percent.
+    public let curveLift: @Sendable (Int) -> String
     public let targetRPM: @Sendable (Int) -> String
 
     // Window
@@ -144,9 +146,10 @@ public struct Strings: Sendable {
         unlockFan: "Unlock fan control",
         unlockHint: "Asks for your administrator password once",
         autoRule: "Managed automatically by macOS",
-        coolRule: "Always on · slow ramps · case ≤35°C",
-        chillRule: "Always ≥20% · early ramps · case ≤33°C",
-        curveMacOS: "macOS decides",
+        coolRule: "Always on · quiet · holds CPU ≤90°C",
+        chillRule: "Always ≥25% · case first · holds CPU ≤85°C",
+        curveMacOS: "Auto",
+        curveLift: { "+\($0)% case" },
         targetRPM: { "Target ≈\($0) rpm" },
         last5Minutes: "Last 5 min",
         temperature: "Temp",
@@ -212,9 +215,10 @@ public struct Strings: Sendable {
         unlockFan: "解锁风扇控制",
         unlockHint: "只需输入一次管理员密码",
         autoRule: "由 macOS 原生温控自动调节",
-        coolRule: "常驻低速 · 缓慢调速 · 机身 ≤35°C",
-        chillRule: "常驻 ≥20% · 提前提速 · 机身 ≤33°C",
-        curveMacOS: "由 macOS 控制",
+        coolRule: "常驻低速 · 安静 · CPU 稳在 90°C 以下",
+        chillRule: "常驻 ≥25% · 机身优先 · CPU 稳在 85°C 以下",
+        curveMacOS: "原厂",
+        curveLift: { "机身 +\($0)%" },
         targetRPM: { "目标 ≈\($0) rpm" },
         last5Minutes: "近 5 分钟",
         temperature: "温度",

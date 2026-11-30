@@ -27,13 +27,15 @@ public final class AppState: ObservableObject {
     public static var isSnapshotMode = false
 
     /// Once the hottest CPU sensor stays at or above this, manual mode hands the fans back to macOS and a
-    /// curve mode runs them at full speed (macOS itself lets Apple Silicon sit near 100°C with slow fans).
-    public static let emergencyCelsius: Double = 95
-    /// Consecutive samples (~6s) at or above `emergencyCelsius` before acting, so one-sample peak spikes
+    /// curve mode runs them at full speed. macOS itself lets the CPU average sit near 97°C with peaks of
+    /// 106–110°C before its fans speed up (measured on an M3 MacBook Pro 14), so a lower threshold would
+    /// trip during ordinary heavy work; the curve modes' own walls (85/90°C) do the everyday holding.
+    public static let emergencyCelsius: Double = 105
+    /// Consecutive samples (~10s) at or above `emergencyCelsius` before acting, so peak spikes
     /// (common on M-series P-cores under load) don't kick the user out of their mode.
-    public static let emergencySampleThreshold = 3
+    public static let emergencySampleThreshold = 5
     /// A curve mode at emergency full speed goes back to its curve once the hottest sensor drops below this.
-    public static let emergencyResumeCelsius: Double = 85
+    public static let emergencyResumeCelsius: Double = 95
     public static let sampleInterval: TimeInterval = 2
     /// GPU sensors can briefly report a placeholder while the GPU idles; keep showing the last real
     /// reading for this long before falling back to "--".
@@ -122,8 +124,8 @@ public final class AppState: ObservableObject {
     private let networkMonitor = NetworkMonitorService()
     private var timer: Timer?
     private var wasOnAC: Bool?
-    private var coolController = ChassisFanController(profile: .cool)
-    private var chillController = ChassisFanController(profile: .chill)
+    private var coolController = FanModeController(profile: .cool)
+    private var chillController = FanModeController(profile: .chill)
     /// Set when a curve mode starts or resumes, so its controller restarts from the fan's current speed.
     private var curveNeedsReset = true
     private var isSmartEngaged = false
@@ -278,9 +280,26 @@ public final class AppState: ObservableObject {
     }
 
     /// Current CPU °C and fan position (0 = min RPM, 1 = max) for the dot on the curve chart.
+    /// The chart's live dot: the CPU average the active curve reads (smoothed, so it matches the curve)
+    /// and where the fan really is.
     public var curveDot: (celsius: Double, ratio: Double)? {
         guard hasFans, thermal.cpuAverageCelsius > 0 else { return nil }
-        return (thermal.cpuAverageCelsius, currentFanRatio)
+        let smoothed = isSmartEngaged ? activeController?.smoothedCPU : nil
+        return (smoothed ?? thermal.cpuAverageCelsius, currentFanRatio)
+    }
+
+    /// Extra speed the active curve mode adds for the case and interior, on top of its curve.
+    public var curveLift: Double {
+        guard isSmartEngaged else { return 0 }
+        return activeController?.lift ?? 0
+    }
+
+    private var activeController: FanModeController? {
+        switch fanMode {
+        case .cool: return coolController
+        case .chill: return chillController
+        case .auto, .manual: return nil
+        }
     }
 
     /// Approximate RPM of the first fan at a given manual level.
@@ -451,7 +470,7 @@ public final class AppState: ObservableObject {
         runFanCommand { $0.setAllFansRatio(ratio) }
     }
 
-    /// Runs one step of the active curve mode (`cool` or `chill`, both ChassisFanController).
+    /// Runs one step of the active curve mode (`cool` or `chill`, both FanModeController).
     private func updateCurveFan(forceReleaseWhenPaused: Bool = false) {
         guard hasFans, isSMCAuthorized, fanMode.isCurveMode else { return }
 
@@ -484,12 +503,8 @@ public final class AppState: ObservableObject {
 
         let inputs = FanControlInputs(
             cpuAverage: thermal.cpuAverageCelsius,
-            cpuPeak: thermal.cpuPeakCelsius,
-            cpuHotspot: thermal.cpuHotspotCelsius,
             interior: thermal.internalCelsius,
             chassis: thermal.chassisCelsius,
-            cpuUsage: cpuUsage,
-            gpuUsage: gpuUsage ?? 0,
             isThrottling: thermalLevel >= .serious,
             isEmergency: isCurveEmergency,
             interval: Self.sampleInterval

@@ -1,20 +1,15 @@
 import Foundation
 
-/// One sample of what the curve controllers look at. Temperatures in °C (0 = no reading), usage in 0...100.
+/// One sample of what the curve controllers look at. Temperatures in °C (0 = no reading).
 struct FanControlInputs {
     var cpuAverage: Double
-    var cpuPeak: Double
-    /// Hottest-core aggregate (`TCMz`); spiky, so only used smoothed.
-    var cpuHotspot: Double
-    /// Interior heat near the heatsink (`TH0x`).
+    /// Interior heat near the heatsink (`TH0x`), which leads the case by a minute or two.
     var interior: Double
     /// Hottest of palm rest / battery.
     var chassis: Double
-    var cpuUsage: Double
-    var gpuUsage: Double
     /// macOS thermal state is `serious` or worse.
     var isThrottling: Bool
-    /// The app's 95°C safety net has tripped: run at full speed until it clears.
+    /// The app's emergency safety net has tripped: run at full speed until it clears.
     var isEmergency: Bool
     /// Seconds since the previous sample.
     var interval: TimeInterval
@@ -84,111 +79,109 @@ private struct SlewLimiter {
     }
 }
 
-/// How much noise a chassis-first mode trades for a cooler case.
-struct ChassisFanProfile {
-    /// Fan never goes below this (0 = hardware minimum RPM, still spinning).
-    let floor: Double
-    /// Target from a slowly smoothed CPU average.
-    let cpuCurve: LinearCurve
-    /// Target from interior heat (`TH0x`), which leads the chassis by a minute or two.
-    let internalCurve: LinearCurve
-    /// Feed-forward from smoothed CPU/GPU busy %: start moving heat before temperatures show it. nil = off.
-    let loadCurve: LinearCurve?
-    /// Palm rest / battery above this slowly adds speed, on top of the noise cap.
+/// One curve mode. The fan speed is `curve(smoothed CPU average) + lift`, and that curve is exactly what
+/// the app draws, so the live dot sits on it (or above it by the lift, which the chart marks).
+///
+/// Each curve has two parts. Below `setpoint` it's a gentle slope. From `setpoint` it turns into a steep
+/// wall, so the fan does whatever it takes to keep the CPU there. That wall is how macOS's own Auto mode
+/// works too, only Auto puts it around 97°C and keeps the fan near idle until then (measured on an M3
+/// MacBook Pro 14, see `autoReference`). Both modes put the wall earlier, so they're always more active.
+struct FanModeProfile {
+    /// Smoothed CPU average → fan ratio, flat at the ends. The wall starts at `setpoint`.
+    let curve: LinearCurve
+    /// Where the curve turns into the wall: the CPU average this mode holds under sustained load.
+    let setpoint: Double
+    /// Palm rest / battery above this slowly adds speed (1°C over for one minute adds 1.5%).
     let chassisTarget: Double
-    /// Ceiling for the temperature-driven part until the shared high-temperature layer takes over.
-    let noiseCap: Double
+    /// Extra speed from interior heat (`TH0x`), which warms up before the case does. nil = off.
+    let interiorLift: LinearCurve?
+    /// Cap on the extra speed from the case and interior.
+    let maxLift: Double
     let risePerSecond: Double
     let fallPerSecond: Double
     let holdBeforeFall: TimeInterval
 
-    /// Cool: quiet first. Hardware-minimum floor, gentle curves, 60% cap.
-    static let cool = ChassisFanProfile(
-        floor: 0,
-        cpuCurve: LinearCurve(points: [(50, 0), (65, 0.25), (75, 0.45), (85, 0.60), (92, 0.85)]),
-        internalCurve: LinearCurve(points: [(35, 0), (37, 0.25), (39, 0.45), (42, 0.70)]),
-        loadCurve: nil,
+    /// Cool: always spinning and quiet, holds the CPU at 90°C (Auto lets it reach ~97°C).
+    static let cool = FanModeProfile(
+        curve: LinearCurve(points: [(60, 0), (85, 0.35), (90, 0.40), (95, 1.0)]),
+        setpoint: 90,
         chassisTarget: 35,
-        noiseCap: 0.60,
+        interiorLift: nil,
+        maxLift: 0.10,
         risePerSecond: 0.01,
         fallPerSecond: 0.005,
         holdBeforeFall: 30
     )
 
-    /// Chill: cool case first. ~20% floor to keep heat from soaking in, curves ~5°C earlier,
-    /// load feed-forward, faster rise, slower to back off, 80% cap.
-    static let chill = ChassisFanProfile(
-        floor: 0.20,
-        cpuCurve: LinearCurve(points: [(45, 0.20), (60, 0.35), (70, 0.55), (80, 0.75), (87, 0.95)]),
-        internalCurve: LinearCurve(points: [(34, 0.20), (36, 0.35), (38, 0.50), (41, 0.75)]),
-        loadCurve: LinearCurve(points: [(30, 0), (50, 0.35), (80, 0.60)]),
-        chassisTarget: 33,
-        noiseCap: 0.80,
+    /// Chill: a cool case first, noise second. ≥25%, a higher slope, holds the CPU at 85°C, and adds up
+    /// to 30% as soon as the interior or the palm rest warms up. The slope tops out at 45% by 80°C
+    /// (it was 55%, which sounded too loud in everyday use around 70°C).
+    static let chill = FanModeProfile(
+        curve: LinearCurve(points: [(50, 0.25), (80, 0.45), (85, 0.52), (90, 1.0)]),
+        setpoint: 85,
+        chassisTarget: 32,
+        interiorLift: LinearCurve(points: [(42, 0), (47, 0.20)]),
+        maxLift: 0.30,
         risePerSecond: 0.02,
         fallPerSecond: 0.005,
         holdBeforeFall: 60
     )
+
+    /// macOS Auto as measured on the dev Mac (M3 MacBook Pro 14) under a staged CPU load: fan stopped
+    /// at light load, ~2500 rpm (≈4%) from the mid 60s right up to ~96°C, then a wall to near full
+    /// speed. Drawn as a dashed reference; on other Macs it's only an approximation.
+    static let autoReference = LinearCurve(points: [(58, 0), (62, 0.04), (96, 0.04), (102, 0.98)])
+
+    static func forMode(_ mode: FanControlMode) -> FanModeProfile? {
+        switch mode {
+        case .cool: return .cool
+        case .chill: return .chill
+        case .auto, .manual: return nil
+        }
+    }
 }
 
-/// Chassis-first fan control shared by Cool and Chill: always drives the fans (never hands back to macOS),
-/// never stops them, changes speed gradually (apart from a quick move right after a mode switch), and
-/// steers mainly by interior heat and a slow CPU average, with a long-term trim on palm rest / battery
-/// temperature.
+/// Runs one `FanModeProfile`: always drives the fans (never hands back to macOS), never stops them,
+/// and changes speed gradually, apart from a quick move right after a mode switch.
 ///
-/// Both profiles share one high-temperature layer: once a ~10s-smoothed CPU peak (including `TCMz`)
-/// reaches `hotCelsius`, the raw peak sits at or above `fastHotCelsius` for `fastHotSamples` samples
-/// in a row (a sudden spike, which the smoothing would only notice ~10s later), or macOS is throttling,
-/// the noise cap goes away, a floor from `hotCurve` applies, and the fan ramps 4× faster. It stays on
-/// until the peak drops below `hotExitCelsius`, then holds the speed for `hotExitHold` before easing
-/// down — without that gap a peak hovering at the threshold made the fan swing between ~48% and ~76%
-/// every minute. While hot, the speed follows the smoothed peak straight up but lets it fall only over
-/// ~40s, so `TCMz` jitter (±5°C from second to second) can't pull the fan up and down.
-///
-/// When the app's 95°C safety net trips (`isEmergency`), the fan goes straight to full speed and
-/// stays there; once it clears, the hot layer eases it down after `hotExitHold`.
-struct ChassisFanController {
-    static let hotCelsius = 85.0
-    static let fastHotCelsius = 92.0
-    static let fastHotSamples = 2
-    static let hotExitCelsius = 80.0
-    static let hotExitHold: TimeInterval = 60
-    static let hotCurve = LinearCurve(points: [(85, 0.60), (95, 1.0)])
+/// When the app's emergency safety net trips (`isEmergency`), the fan goes straight to full speed and
+/// stays there; once it clears, it holds for `emergencyExitHold` before easing down. If macOS starts
+/// throttling anyway, the fan heads for full speed 4× faster than usual.
+struct FanModeController {
+    /// Smoothing of the CPU average the curve reads. The raw average jumps ±5°C from one sample to the
+    /// next; at 8 s the fan followed that by several percent. 20 s keeps it steady and still lets the
+    /// wall respond within ~15 s (the rise rate is the tighter limit anyway).
+    static let cpuSmoothing: TimeInterval = 20
     /// 1°C over the chassis target for one minute adds 1.5%.
     static let trimPerDegreeSecond = 0.00025
-    static let maxTrim = 0.30
+    static let emergencyExitHold: TimeInterval = 60
+    /// Speed of the transition after a reset, both ways: 0 → 100% in 20 s.
+    static let transitionPerSecond = 0.05
 
-    let profile: ChassisFanProfile
+    let profile: FanModeProfile
 
-    private var cpuSmoothed: Double?
-    private var internalSmoothed: Double?
-    private var loadSmoothed: Double?
-    private var peakSmoothed: Double?
-    private var slowPeakSmoothed: Double?
-    private var fastHotCount = 0
+    /// The CPU average the curve last read (°C, nil until the first sample). The chart's dot uses it.
+    private(set) var smoothedCPU: Double?
+    /// Extra speed from the case and interior, on top of the curve (0...`maxLift`).
+    private(set) var lift = 0.0
+
+    private var interiorSmoothed: Double?
     private var trim = 0.0
-    private var isHot = false
     private var isTransitioning = false
     private var slew = SlewLimiter()
 
-    init(profile: ChassisFanProfile) {
+    init(profile: FanModeProfile) {
         self.profile = profile
     }
-
-    /// Speed of the transition after a reset, both ways: 0 → 100% in 20 s.
-    static let transitionPerSecond = 0.05
 
     /// Starts from the fan's current position and moves to this mode's target at `transitionPerSecond`,
     /// with no hold. A mode switch is a deliberate choice, so it shouldn't wait out the anti-hunting
     /// ramp (which took over two minutes to come down from 80%). Once it lands, the normal ramp takes over.
     mutating func reset(startingAt ratio: Double) {
-        cpuSmoothed = nil
-        internalSmoothed = nil
-        loadSmoothed = nil
-        peakSmoothed = nil
-        slowPeakSmoothed = nil
-        fastHotCount = 0
+        smoothedCPU = nil
+        interiorSmoothed = nil
         trim = 0
-        isHot = false
+        lift = 0
         isTransitioning = true
         slew.reset(to: ratio)
     }
@@ -196,43 +189,26 @@ struct ChassisFanController {
     /// Returns the fan ratio (0...1) to run at.
     mutating func step(_ input: FanControlInputs) -> Double {
         let dt = input.interval
-        let cpu = input.cpuAverage > 0 ? smooth(&cpuSmoothed, input.cpuAverage, tau: 45, dt: dt) : 0
-        let interior = input.interior > 0 ? smooth(&internalSmoothed, input.interior, tau: 10, dt: dt) : 0
-        let load = smooth(&loadSmoothed, max(input.cpuUsage, input.gpuUsage), tau: 20, dt: dt)
-        let rawPeak = max(input.cpuPeak, input.cpuHotspot, input.cpuAverage)
-        let peak = rawPeak > 0 ? smooth(&peakSmoothed, rawPeak, tau: 10, dt: dt) : 0
-        var slowPeak = 0.0
-        if rawPeak > 0 {
-            // Rises with the 10s view, falls over ~40s.
-            slowPeak = max(smooth(&slowPeakSmoothed, rawPeak, tau: 40, dt: dt), peak)
-            slowPeakSmoothed = slowPeak
-        }
-        fastHotCount = rawPeak >= Self.fastHotCelsius ? fastHotCount + 1 : 0
-
-        if input.isEmergency || input.isThrottling || peak >= Self.hotCelsius
-            || fastHotCount >= Self.fastHotSamples {
-            isHot = true
-        } else if isHot && peak < Self.hotExitCelsius {
-            isHot = false
-            slew.hold(atLeast: Self.hotExitHold)
-        }
+        let cpu = input.cpuAverage > 0
+            ? smooth(&smoothedCPU, input.cpuAverage, tau: Self.cpuSmoothing, dt: dt)
+            : (smoothedCPU ?? 0)
 
         if input.chassis > 0 {
             trim += (input.chassis - profile.chassisTarget) * Self.trimPerDegreeSecond * dt
-            trim = min(max(trim, 0), Self.maxTrim)
+            trim = min(max(trim, 0), profile.maxLift)
         }
+        var interiorPart = 0.0
+        if let interiorLift = profile.interiorLift, input.interior > 0 {
+            interiorPart = interiorLift(smooth(&interiorSmoothed, input.interior, tau: 20, dt: dt))
+        }
+        lift = min(max(trim, interiorPart), profile.maxLift)
 
         if input.isEmergency {
             isTransitioning = false
-            slew.reset(to: 1, hold: Self.hotExitHold)
+            slew.reset(to: 1, hold: Self.emergencyExitHold)
             return 1
         }
-        var heat = max(profile.cpuCurve(cpu), interior > 0 ? profile.internalCurve(interior) : 0)
-        if let loadCurve = profile.loadCurve {
-            heat = max(heat, loadCurve(load))
-        }
-        var target = isHot ? max(heat, Self.hotCurve(slowPeak)) : min(heat, profile.noiseCap)
-        target = min(max(target + trim, profile.floor), 1.0)
+        let target = input.isThrottling ? 1.0 : min(profile.curve(cpu) + lift, 1.0)
 
         if isTransitioning {
             let output = slew.step(toward: target, risePerSecond: Self.transitionPerSecond,
@@ -245,30 +221,10 @@ struct ChassisFanController {
         }
         return slew.step(
             toward: target,
-            risePerSecond: profile.risePerSecond * (isHot ? 4 : 1),
+            risePerSecond: profile.risePerSecond * (input.isThrottling ? 4 : 1),
             fallPerSecond: profile.fallPerSecond,
-            holdBeforeFall: isHot ? max(profile.holdBeforeFall, Self.hotExitHold) : profile.holdBeforeFall,
+            holdBeforeFall: profile.holdBeforeFall,
             dt: dt
         )
-    }
-}
-
-extension ChassisFanProfile {
-    static func forMode(_ mode: FanControlMode) -> ChassisFanProfile? {
-        switch mode {
-        case .cool: return .cool
-        case .chill: return .chill
-        case .auto, .manual: return nil
-        }
-    }
-
-    /// What this profile asks for at a given CPU temperature, ignoring the slower inputs (interior heat,
-    /// load, chassis trim). Used to draw the mode's curve; the live controller can sit above or below it.
-    func previewRatio(atCPU celsius: Double) -> Double {
-        let heat = cpuCurve(celsius)
-        let value = celsius >= ChassisFanController.hotCelsius
-            ? max(heat, ChassisFanController.hotCurve(celsius))
-            : min(heat, noiseCap)
-        return min(max(value, floor), 1)
     }
 }

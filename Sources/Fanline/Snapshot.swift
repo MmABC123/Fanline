@@ -66,27 +66,31 @@ enum SnapshotRenderer {
         func y(_ ratio: Double) -> Double { height - bottom - min(max(ratio, 0), 1) * (height - top - bottom) }
         func f(_ v: Double) -> String { String(format: "%.1f", v) }
 
+        func samples(_ curve: LinearCurve) -> [(Double, Double)] {
+            stride(from: FanCurveChart.minCelsius, through: FanCurveChart.maxCelsius + 0.001, by: 1).map {
+                (x($0), y(curve($0)))
+            }
+        }
+
         var body = """
         <line x1="\(f(inset))" y1="\(f(y(0)))" x2="\(f(width - inset))" y2="\(f(y(0)))" stroke="\(muted)" stroke-opacity="0.45" stroke-width="1"/>
-        <line x1="\(f(x(85)))" y1="\(f(y(0) - 3))" x2="\(f(x(85)))" y2="\(f(y(0) + 3))" stroke="\(hot)" stroke-width="1.2"/>
         """
         let stroke = "fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+        // macOS Auto as measured: the line itself in Auto, a dashed reference behind the curve modes.
+        let autoPoints = samples(FanModeProfile.autoReference)
         switch mode {
+        case .auto:
+            body += "\n<path d=\"\(smoothSVGPath(autoPoints, from: 0, to: autoPoints.count - 1))\" stroke=\"\(muted)\" \(stroke)/>"
         case .cool, .chill:
-            let profile = mode == .cool ? ChassisFanProfile.cool : ChassisFanProfile.chill
-            var points: [(Double, Double)] = []
-            var celsius = FanCurveChart.minCelsius
-            while celsius <= FanCurveChart.maxCelsius + 0.001 {
-                points.append((x(celsius), y(profile.previewRatio(atCPU: celsius))))
-                celsius += 2.5
-            }
-            let split = Int(((ChassisFanController.hotCelsius - FanCurveChart.minCelsius) / 2.5).rounded())
+            body += "\n<path d=\"\(smoothSVGPath(autoPoints, from: 0, to: autoPoints.count - 1))\" stroke=\"\(muted)\" stroke-opacity=\"0.6\" stroke-dasharray=\"3 3\" fill=\"none\" stroke-width=\"1.2\" stroke-linecap=\"round\"/>"
+            let profile = mode == .cool ? FanModeProfile.cool : FanModeProfile.chill
+            body += "\n<line x1=\"\(f(x(profile.setpoint)))\" y1=\"\(f(y(0) - 3))\" x2=\"\(f(x(profile.setpoint)))\" y2=\"\(f(y(0) + 3))\" stroke=\"\(hot)\" stroke-width=\"1.2\"/>"
+            let points = samples(profile.curve)
+            let split = Int((profile.setpoint - FanCurveChart.minCelsius).rounded())
             body += "\n<path d=\"\(smoothSVGPath(points, from: 0, to: split))\" stroke=\"\(accent)\" \(stroke)/>"
             body += "\n<path d=\"\(smoothSVGPath(points, from: split, to: points.count - 1))\" stroke=\"\(hot)\" \(stroke)/>"
-        case .auto:
-            body += "\n<path d=\"M\(f(x(40))) \(f(y(0))) L\(f(x(66))) \(f(y(0))) Q\(f(x(86))) \(f(y(0))) \(f(x(95))) \(f(y(0.95)))\" stroke=\"\(muted)\" stroke-dasharray=\"4 4\" \(stroke)/>"
         case .manual:
-            body += "\n<path d=\"M\(f(x(40))) \(f(y(0.45))) L\(f(x(95))) \(f(y(0.45)))\" stroke=\"\(accent)\" \(stroke)/>"
+            body += "\n<path d=\"M\(f(x(40))) \(f(y(0.45))) L\(f(x(105))) \(f(y(0.45)))\" stroke=\"\(accent)\" \(stroke)/>"
             body += "\n<circle cx=\"\(f(x(72)))\" cy=\"\(f(y(0.45)))\" r=\"4\" fill=\"\(accent)\"/>"
         }
         return """
@@ -103,8 +107,9 @@ enum SnapshotRenderer {
         var d = "M\(f(points[from].0)) \(f(points[from].1))"
         for i in from..<to {
             let p0 = points[max(i - 1, 0)], p1 = points[i], p2 = points[i + 1], p3 = points[min(i + 2, points.count - 1)]
-            let c1 = (p1.0 + (p2.0 - p0.0) / 6, p1.1 + (p2.1 - p0.1) / 6)
-            let c2 = (p2.0 - (p3.0 - p1.0) / 6, p2.1 - (p3.1 - p1.1) / 6)
+            let lo = min(p1.1, p2.1), hi = max(p1.1, p2.1)  // no overshoot at kinks, as in the app
+            let c1 = (p1.0 + (p2.0 - p0.0) / 6, min(max(p1.1 + (p2.1 - p0.1) / 6, lo), hi))
+            let c2 = (p2.0 - (p3.0 - p1.0) / 6, min(max(p2.1 - (p3.1 - p1.1) / 6, lo), hi))
             d += " C\(f(c1.0)) \(f(c1.1)) \(f(c2.0)) \(f(c2.1)) \(f(p2.0)) \(f(p2.1))"
         }
         return d

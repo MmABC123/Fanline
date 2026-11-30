@@ -269,6 +269,7 @@ struct FanControlSection: View {
                     mode: appState.fanMode,
                     manualRatio: appState.fanSliderValue / 100,
                     current: appState.curveDot,
+                    lift: appState.curveLift,
                     strings: t
                 )
                 .padding(.top, 2)

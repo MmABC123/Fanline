@@ -30,9 +30,9 @@
 
 | <img src="docs/images/mode-auto.svg" width="150" alt="Auto"> | <img src="docs/images/mode-cool.svg" width="150" alt="Cool"> | <img src="docs/images/mode-chill.svg" width="150" alt="Chill"> | <img src="docs/images/mode-manual.svg" width="150" alt="Manual"> |
 |:-:|:-:|:-:|:-:|
-| **Auto**<br>macOS decides | **Cool**<br>quiet, keeps the case cool | **Chill**<br>cooler case, more fan noise | **Manual**<br>fixed speed |
+| **Auto**<br>macOS decides | **Cool**<br>always on, quiet, holds 90°C | **Chill**<br>case first, holds 85°C | **Manual**<br>fixed speed |
 
-<p align="center"><sub>Each mode is a curve from CPU temperature (40–95°C) to fan speed; the orange end is the high-temperature clamp both curve modes share.</sub></p>
+<p align="center"><sub>Each mode is a curve from CPU temperature (40–105°C) to fan speed. The orange part is the wall where the mode holds the CPU; the dashed line is macOS Auto as measured on an M3 MacBook Pro.</sub></p>
 
 A tiny native macOS menu bar app for two things: **seeing what your Mac is doing** (temperature, power, memory pressure, network speed, what's heating it up) and **deciding how its fan behaves**. No third-party dependencies. Requires macOS 14+ on Apple Silicon.
 
@@ -93,16 +93,18 @@ It hands the fan back to macOS, then removes the app, the fan helper (asks for y
 
 ## Features
 
-- **Four fan modes**, each drawn in the app as its own curve (CPU temperature → fan speed) with a live dot showing where the fan is right now:
-  - **Auto**: macOS manages the fan.
-  - **Cool**: keep the case from warming up, quietly. On AC it's always in control and never stops the fan (hardware minimum). It follows interior heat (`TH0x`, which rises 1–2 minutes before the case does) and a slowly smoothed CPU average, and adds speed slowly if the palm rest or battery goes above `35°C`. Ramps up ≤1%/s, down ≤0.5%/s (holding 30 s after a rise). Quiet cap `60%`.
-  - **Chill**: a cooler case in exchange for more fan noise. Always ≥`20%`, curves start ~5°C earlier, speeds up ahead of sustained CPU/GPU load, palm-rest target `33°C`. Ramps up ≤2%/s, down ≤0.5%/s (holding 60 s). Cap `80%`.
-  - Cool and Chill share one high-temperature layer: when the CPU peak (including the `TCMz` hottest-core sensor, ~10 s smoothed) reaches `85°C`, the raw peak reads `92°C` or more twice in a row (a sudden spike), or macOS starts throttling, the cap goes away, a floor of 85°C→60% / 95°C→100% applies (following the peak straight up, easing down over ~40 s), and the fan ramps 4× faster. It only lets go below `80°C`, then holds for 60 s, so it doesn't swing around the threshold.
+- **Four fan modes**, each drawn in the app as exactly the curve it follows (smoothed CPU average → fan speed), with macOS Auto as a dashed reference and a live dot showing where the fan is right now:
+  - **Auto**: macOS manages the fan. Measured on an M3 MacBook Pro 14, it works like a thermostat: the fan stops at light load, sits near idle (~2500 rpm) even with the CPU at 90–95°C, and only ramps hard once the CPU average reaches about 100°C, then backs off to whatever holds it near 97°C.
+  - Cool and Chill work the same way, only earlier. Each curve is a gentle slope that turns into a steep wall at the mode's setpoint, so the fan does what it takes to hold the CPU there. Both are always in control on AC and never stop the fan.
+  - **Cool**: always on and quiet. Hardware minimum up to `60°C`, a slow slope to `35%` at `85°C`, wall from `90°C` (≈7°C before Auto's). Palm rest or battery above `35°C` slowly adds up to `10%`. Ramps up ≤1%/s, down ≤0.5%/s (holding 30 s after a rise).
+  - **Chill**: a cool case first, noise second. Never below `25%`, a steeper slope to `45%` at `80°C` and `52%` at `85°C`, wall from `85°C`. Interior heat (`TH0x`, which warms 1–2 minutes before the case) and a palm rest above `32°C` add up to `30%`; the chart marks that extra as a short tick above the curve. Ramps up ≤2%/s, down ≤0.5%/s (holding 60 s).
+  - If macOS starts throttling anyway, either mode heads for full speed 4× faster.
+  - On this Mac, fan speed moves the CPU temperature only a few degrees (full speed vs. idle is worth roughly 4–8°C under sustained load), so the walls can't always hold their setpoint; above about 32 W the fan simply runs high. What the fan does move a lot is the interior and the case.
   - Those ramp limits keep the fan from chasing short load changes. Switching modes yourself skips them: the fan moves to the new mode's speed at 5%/s with no hold (Chill → Cool takes about 5 s), then the mode's own ramps take over.
   - **Manual**: pick a fixed speed with the slider.
   - Percentages are positions between minimum and maximum RPM (0% = minimum RPM, still spinning).
 - **Safety nets**:
-  - CPU peak (including `TCMz`) at or above `95°C` for ~6 s: Manual hands the fan back to macOS; Cool/Chill go straight to full speed (macOS itself lets the chip sit near 100°C with a slow fan) and return to their curve below `85°C`.
+  - CPU peak (including `TCMz`) at or above `105°C` for ~10 s: Manual hands the fan back to macOS; Cool/Chill go straight to full speed and return to their curve below `95°C`. (macOS itself lets the CPU average sit near 97°C with peaks of 106–110°C, so a lower threshold would trip during ordinary heavy work.)
   - On battery: Manual hands back to macOS when you unplug; Cool/Chill pause while on battery (you can still select them) and resume when you plug in.
   - Quitting or killing the app hands the fan back to macOS. Fanless Macs (e.g. MacBook Air) get monitoring only.
 - **Glanceable first, details on demand**:
@@ -126,14 +128,14 @@ That's how Fanline's own modes came about. We read every temperature sensor on t
 1. **Look at your sensors**: build the app, then run `./Fanline.app/Contents/MacOS/mm-smc-helper status`. Ask your assistant to dump every temperature key on your Mac and work out which ones matter.
 2. **Say what you care about**: quiet, a cool palm rest, a cool lap, no throttling, battery life… in plain words.
 3. **Measure**: have the assistant run a load test (for example 10 minutes of full CPU load) while logging fan speed and temperatures, then compare.
-4. **Shape it**: each mode is a `ChassisFanProfile` in [`FanCurveControllers.swift`](Sources/Fanline/Services/FanCurveControllers.swift): the curve points, the floor, the quiet cap, how fast it ramps up and down. Change them, add a profile of your own, or write a new controller.
+4. **Shape it**: each mode is a `FanModeProfile` in [`FanCurveControllers.swift`](Sources/Fanline/Services/FanCurveControllers.swift): the curve points (slope and wall), the setpoint, the case and interior lift, how fast it ramps up and down. Change them, add a profile of your own, or write a new controller.
 5. **Watch it**: the chart in the app is drawn from those same profiles, and the live dot shows the fan following (or not following) your curve.
 
 A prompt to start with:
 
-> This is Fanline, a fan control app for Apple Silicon Macs. My Mac is a *[model]*. I want *[what you care about]*. Read the code, list the temperature sensors on my Mac, run a 10-minute load test logging fan speed and temperatures, and propose a new fan mode for me. Keep the shared high-temperature layer and the 95°C safety fallback.
+> This is Fanline, a fan control app for Apple Silicon Macs. My Mac is a *[model]*. I want *[what you care about]*. Read the code, list the temperature sensors on my Mac, run a 10-minute load test logging fan speed and temperatures, and propose a new fan mode for me. Keep the 105°C safety fallback.
 
-Whatever you change, keep the safety nets: the shared high-temperature layer, the 95°C fallback, and handing the fan back to macOS on quit.
+Whatever you change, keep the safety nets: the 105°C fallback, full speed when macOS throttles, and handing the fan back to macOS on quit.
 
 ---
 
