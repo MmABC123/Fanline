@@ -95,6 +95,11 @@ struct FanModeProfile {
     let setpoint: Double
     /// Palm rest / battery above this slowly adds speed (1°C over for one minute adds 1.5%).
     let chassisTarget: Double
+    /// Smoothing of the CPU average while it rises. The chip jumps to ~95°C within seconds of any load
+    /// and drops just as fast, so it shows "busy right now" more than built-up heat. A longer time here
+    /// lets a short burst pass without spinning the fan up, while sustained load still gets there within
+    /// two or three minutes (about how fast the heat builds anyway). Falling always uses `cpuSmoothing`.
+    let cpuRiseSmoothing: TimeInterval
     /// Extra speed from interior heat (`TH0x`), which warms up before the case does. nil = off.
     let interiorLift: LinearCurve?
     /// Cap on the extra speed from the case and interior.
@@ -104,16 +109,18 @@ struct FanModeProfile {
     let holdBeforeFall: TimeInterval
 
     /// Cool: always spinning and quiet; from 90°C it climbs gradually to full speed at 104°C, where Auto
-    /// would only just be jumping off idle.
+    /// would only just be jumping off idle. It ignores short bursts of work (a 20 s burst adds ~10%
+    /// instead of ~25%) and settles back quickly once they end.
     static let cool = FanModeProfile(
         curve: LinearCurve(points: [(60, 0), (85, 0.35), (90, 0.42), (95, 0.60), (100, 0.82), (104, 1.0)]),
         setpoint: 90,
         chassisTarget: 35,
+        cpuRiseSmoothing: 60,
         interiorLift: nil,
         maxLift: 0.10,
         risePerSecond: 0.01,
-        fallPerSecond: 0.005,
-        holdBeforeFall: 30
+        fallPerSecond: 0.01,
+        holdBeforeFall: 15
     )
 
     /// Chill: a cool case first, noise second. ≥25%, a higher slope, climbs from 85°C to full speed at
@@ -123,6 +130,7 @@ struct FanModeProfile {
         curve: LinearCurve(points: [(50, 0.25), (80, 0.45), (85, 0.52), (90, 0.64), (95, 0.80), (100, 1.0)]),
         setpoint: 85,
         chassisTarget: 32,
+        cpuRiseSmoothing: 20,
         interiorLift: LinearCurve(points: [(42, 0), (47, 0.20)]),
         maxLift: 0.30,
         risePerSecond: 0.02,
@@ -151,9 +159,9 @@ struct FanModeProfile {
 /// stays there; once it clears, it holds for `emergencyExitHold` before easing down. If macOS starts
 /// throttling anyway, the fan heads for full speed 4× faster than usual.
 struct FanModeController {
-    /// Smoothing of the CPU average the curve reads. The raw average jumps ±5°C from one sample to the
-    /// next; at 8 s the fan followed that by several percent. 20 s keeps it steady and still lets the
-    /// climb respond within ~15 s (the rise rate is the tighter limit anyway).
+    /// Smoothing of the CPU average the curve reads (while falling, and while rising unless the profile
+    /// sets a slower `cpuRiseSmoothing`). The raw average jumps ±5°C from one sample to the next; at 8 s
+    /// the fan followed that by several percent. 20 s keeps it steady.
     static let cpuSmoothing: TimeInterval = 20
     /// 1°C over the chassis target for one minute adds 1.5%.
     static let trimPerDegreeSecond = 0.00025
@@ -192,8 +200,10 @@ struct FanModeController {
     /// Returns the fan ratio (0...1) to run at.
     mutating func step(_ input: FanControlInputs) -> Double {
         let dt = input.interval
+        let rising = input.cpuAverage > (smoothedCPU ?? 0)
         let cpu = input.cpuAverage > 0
-            ? smooth(&smoothedCPU, input.cpuAverage, tau: Self.cpuSmoothing, dt: dt)
+            ? smooth(&smoothedCPU, input.cpuAverage,
+                     tau: rising ? profile.cpuRiseSmoothing : Self.cpuSmoothing, dt: dt)
             : (smoothedCPU ?? 0)
 
         if input.chassis > 0 {
