@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Draw how your Mac's fan should behave.</b><br>
-  Minimal thermal monitor &amp; fan curve control for Apple Silicon Macs.
+  Open-source fan control &amp; temperature monitor for Apple Silicon Macs such as the MacBook Pro:<br>
+  quiet and cool fan curves, live CPU/GPU temperatures and fan speed in the menu bar.
 </p>
 
 <p align="center">

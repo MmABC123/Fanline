@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>画出你想要的风扇曲线。</b><br>
-  Apple Silicon Mac 的极简温控与风扇曲线工具。
+  开源的 Mac 风扇控制与温度监控工具，适用于 MacBook Pro 等 Apple Silicon Mac：<br>
+  静音和散热两种风扇曲线，菜单栏实时显示 CPU/GPU 温度和风扇转速。
 </p>
 
 <p align="center">
