@@ -3,15 +3,45 @@ import AppKit
 
 // Building blocks shared by the menu bar popover and the main window.
 
-struct Divider1px: View {
+/// A ruled pencil line between sections. `id` keeps each divider's wobble its own.
+struct SketchDivider: View {
     let theme: MmTheme
+    var id = "divider"
 
     var body: some View {
-        Rectangle().fill(theme.border).frame(height: 1)
+        SketchLineShape(seed: Sketch.seed(id))
+            .stroke(theme.border.opacity(0.8), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
+            .frame(height: 3)
     }
 }
 
-/// Big monospaced value, small label, segmented meter.
+/// A section heading, handwritten, as a draftsman titles a view.
+struct SectionTitle: View {
+    let theme: MmTheme
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(MmFont.hand(15, bold: true))
+            .foregroundStyle(theme.ink)
+    }
+}
+
+/// Small tracked lettering for labels: CPU, PRESSURE, NETWORK.
+struct LetteringLabel: View {
+    let theme: MmTheme
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(MmFont.lettering(9.5))
+            .tracking(1.2)
+            .foregroundStyle(theme.soft)
+            .lineLimit(1)
+    }
+}
+
+/// Big lettered value, small label, hatched meter.
 struct MetricReadout: View {
     let theme: MmTheme
     let label: String
@@ -26,17 +56,13 @@ struct MetricReadout: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(value)
-                .font(.system(size: valueSize, weight: .semibold, design: .monospaced))
+                .font(MmFont.figure(valueSize))
                 .foregroundStyle(valueColor ?? theme.ink)
-            Text(label)
-                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                .tracking(1)
-                .foregroundStyle(theme.soft)
-                .lineLimit(1)
-            MmLinearMeter(theme: theme, ratio: ratio, segments: 6, tint: tint)
+            LetteringLabel(theme: theme, text: label)
+            MmLinearMeter(theme: theme, ratio: ratio, tint: tint, id: "meter." + label)
             if let detail {
                 Text(detail)
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(MmFont.hand(11))
                     .foregroundStyle(theme.soft)
                     .lineLimit(1)
             }
@@ -59,14 +85,16 @@ struct InsightRow: View {
                     if let badge {
                         let color = appState.thermalLevel.isThrottling ? theme.terracotta : theme.amber
                         HStack(spacing: 5) {
-                            Circle().fill(color).frame(width: 6, height: 6)
+                            Text("!")
+                                .font(MmFont.hand(12, bold: true))
+                                .foregroundStyle(color)
                             Text(badge)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(MmFont.hand(12, bold: true))
                                 .foregroundStyle(color)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(color.opacity(0.12), in: Capsule())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 1)
+                        .sketchBorder(color, id: "badge", lineWidth: 1)
                     }
                     if let source {
                         Button {
@@ -74,18 +102,18 @@ struct InsightRow: View {
                         } label: {
                             HStack(spacing: 4) {
                                 (Text("\(appState.t.heatSource)  ")
-                                    .font(.system(size: 11))
+                                    .font(MmFont.hand(12))
                                     .foregroundStyle(theme.soft)
                                 + Text(source.name)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(MmFont.mono(11, weight: .medium))
                                     .foregroundStyle(theme.ink)
                                 + Text("  \(Int(source.cpuPercent.rounded()))%")
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(MmFont.mono(11))
                                     .foregroundStyle(theme.soft))
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Text(appState.isHeatSourceExpanded ? "▴" : "▾")
-                                    .font(.system(size: 10))
+                                    .font(MmFont.mono(10))
                                     .foregroundStyle(theme.soft)
                             }
                             .contentShape(Rectangle())
@@ -100,13 +128,13 @@ struct InsightRow: View {
                         ForEach(appState.topProcesses) { proc in
                             HStack(spacing: 6) {
                                 Text(proc.name)
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(MmFont.mono(10.5, weight: .medium))
                                     .foregroundStyle(theme.ink)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Spacer(minLength: 4)
                                 Text("\(Int(proc.cpuPercent.rounded()))%")
-                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .font(MmFont.mono(10.5))
                                     .foregroundStyle(theme.soft)
                                 if proc.isApplication {
                                     processAction(appState.t.switchToApp, color: theme.accent) {
@@ -124,8 +152,7 @@ struct InsightRow: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
-                    .background(theme.surface, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.border, lineWidth: 1))
+                    .sketchBorder(theme.border, id: "processes", fill: theme.surface)
                 }
             }
         }
@@ -134,11 +161,11 @@ struct InsightRow: View {
     private func processAction(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10, weight: .medium))
+                .font(MmFont.hand(11))
                 .foregroundStyle(color)
                 .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 4))
+                .padding(.vertical, 0)
+                .sketchBorder(color.opacity(0.7), id: "action." + title, lineWidth: 0.8)
         }
         .buttonStyle(.plain)
     }
@@ -197,11 +224,7 @@ struct NetworkRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(appState.t.network)
-                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                .tracking(1)
-                .foregroundStyle(theme.soft)
-                .lineLimit(1)
+            LetteringLabel(theme: theme, text: appState.t.network)
             Spacer(minLength: 0)
             rate("↓", appState.network?.download)
             rate("↑", appState.network?.upload)
@@ -212,10 +235,10 @@ struct NetworkRow: View {
     private func rate(_ arrow: String, _ bytesPerSecond: Double?) -> some View {
         HStack(spacing: 3) {
             Text(arrow)
-                .font(.system(size: 11, weight: .semibold))
+                .font(MmFont.hand(13, bold: true))
                 .foregroundStyle(theme.accent)
             Text(ByteRateFormat.full(bytesPerSecond))
-                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .font(MmFont.mono(11.5, weight: .medium))
                 .foregroundStyle(theme.ink)
         }
         .lineLimit(1)
@@ -232,34 +255,32 @@ struct FanControlSection: View {
         let t = appState.t
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(t.fan)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.ink)
+                SectionTitle(theme: theme, text: t.fan)
                 Spacer()
                 if appState.hasFans {
                     Text(appState.fanReadout)
-                        .font(.system(size: 11.5, design: .monospaced))
+                        .font(MmFont.mono(11.5))
                         .foregroundStyle(theme.soft)
                 }
             }
 
             if !appState.hasFans {
                 Text(t.noFans)
-                    .font(.system(size: 12))
+                    .font(MmFont.hand(13))
                     .foregroundStyle(theme.soft)
             } else if !appState.isSMCAuthorized {
                 Button(action: appState.authorize) {
                     Text(t.unlockFan)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(MmFont.hand(13, bold: true))
                         .foregroundStyle(theme.ink)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(theme.surface, in: RoundedRectangle(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.border, lineWidth: 1))
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                        .sketchBorder(theme.ink, id: "unlock", fill: theme.surface)
                 }
                 .buttonStyle(.plain)
                 Text(t.unlockHint)
-                    .font(.system(size: 10.5))
+                    .font(MmFont.hand(11.5))
                     .foregroundStyle(theme.soft)
             } else {
                 fanModePicker(t: t)
@@ -277,12 +298,12 @@ struct FanControlSection: View {
                 switch appState.fanMode {
                 case .auto:
                     Text(t.autoRule)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(MmFont.hand(12))
                         .foregroundStyle(theme.soft)
                 case .cool, .chill:
                     if let rule = appState.activeCurveRule {
                         Text(rule)
-                            .font(.system(size: 10.5, design: .monospaced))
+                            .font(MmFont.hand(12))
                             .foregroundStyle(theme.soft)
                     }
                 case .manual:
@@ -297,14 +318,14 @@ struct FanControlSection: View {
                         Spacer()
                         Text(t.max)
                     }
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(MmFont.hand(11.5))
                     .foregroundStyle(theme.soft)
                 }
             }
 
             if let message = appState.statusText {
                 Text(message)
-                    .font(.system(size: 11))
+                    .font(MmFont.hand(12))
                     .foregroundStyle(theme.terracotta)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -312,17 +333,13 @@ struct FanControlSection: View {
     }
 
     private func fanModePicker(t: Strings) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 7) {
             modeSegment(t.auto, mode: .auto)
-            Rectangle().fill(theme.border).frame(width: 1, height: 18)
             modeSegment(t.cool, mode: .cool)
-            Rectangle().fill(theme.border).frame(width: 1, height: 18)
             modeSegment(t.chill, mode: .chill)
-            Rectangle().fill(theme.border).frame(width: 1, height: 18)
             modeSegment(t.manual, mode: .manual)
         }
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .padding(.vertical, 3)
     }
 
     private func modeSegment(_ title: String, mode: FanControlMode) -> some View {
@@ -331,13 +348,72 @@ struct FanControlSection: View {
             appState.setFanMode(mode)
         } label: {
             Text(title)
-                .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                .foregroundStyle(selected ? theme.accent : theme.soft)
+                .font(MmFont.hand(13, bold: selected))
+                .foregroundStyle(selected ? theme.ink : theme.soft)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity)
-                .frame(height: 24)
-                .background(selected ? theme.accent.opacity(0.12) : theme.surface)
+                .frame(height: 22)
+                .contentShape(Rectangle())
+                .sketchBorder(selected ? theme.ink : theme.border, id: "mode." + mode.rawValue,
+                              lineWidth: selected ? 1.1 : 0.8, fill: selected ? theme.selectionFill : nil)
+                .overlay {
+                    // The selected mode is circled in red pencil, as on a marked-up drawing.
+                    if selected {
+                        SketchEllipseShape(seed: Sketch.seed("circle." + mode.rawValue))
+                            .stroke(theme.terracotta, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                            .padding(.horizontal, -5)
+                            .padding(.vertical, -6)
+                            .allowsHitTesting(false)
+                    }
+                }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A row of small choices drawn as one box; the chosen one is circled in red pencil.
+struct SketchSegments<Value: Hashable>: View {
+    let theme: MmTheme
+    let id: String
+    let options: [(title: String, value: Value)]
+    let selected: Value?
+    var segmentWidth: CGFloat = 24
+    let onSelect: (Value) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                if index > 0 {
+                    SketchLineShape(seed: Sketch.seed("\(id).sep\(index)"))
+                        .stroke(theme.border, lineWidth: 0.7)
+                        .frame(width: 12, height: 1)
+                        .rotationEffect(.degrees(90))
+                        .frame(width: 1, height: 12)
+                }
+                let isOn = option.value == selected
+                Button {
+                    onSelect(option.value)
+                } label: {
+                    Text(option.title)
+                        .font(MmFont.mono(10.5, weight: isOn ? .semibold : .medium))
+                        .foregroundStyle(isOn ? theme.ink : theme.soft)
+                        .frame(width: segmentWidth, height: 18)
+                        .contentShape(Rectangle())
+                        .overlay {
+                            if isOn {
+                                SketchEllipseShape(seed: Sketch.seed("\(id).circle\(index)"))
+                                    .stroke(theme.terracotta, style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                                    .padding(.horizontal, 1)
+                                    .padding(.vertical, -1)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 2)
+        .sketchBorder(theme.border, id: id, lineWidth: 0.8)
     }
 }
 
@@ -347,61 +423,25 @@ struct LanguageToggle: View {
     let theme: MmTheme
 
     var body: some View {
-        HStack(spacing: 0) {
-            segment("EN", .en)
-            Rectangle().fill(theme.border).frame(width: 1, height: 14)
-            segment("中", .zh)
-        }
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-    }
-
-    private func segment(_ title: String, _ language: AppLanguage) -> some View {
-        let selected = appState.language == language
-        return Button {
-            appState.language = language
-        } label: {
-            Text(title)
-                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(selected ? theme.accent : theme.soft)
-                .frame(width: 26, height: 18)
-                .background(selected ? theme.accent.opacity(0.12) : Color.clear)
-        }
-        .buttonStyle(.plain)
+        SketchSegments(theme: theme, id: "language",
+                       options: [("EN", AppLanguage.en), ("中", .zh)],
+                       selected: appState.language, segmentWidth: 26) { appState.language = $0 }
     }
 }
 
-/// Three-segment menu bar preset switch (S / M / L). Lit only while the chosen items match a preset.
+/// Three-segment menu bar preset switch (S / M / L). Circled only while the chosen items match a preset.
 struct DensityToggle: View {
     @ObservedObject var appState: AppState
     let theme: MmTheme
 
     var body: some View {
         let t = appState.t
-        HStack(spacing: 0) {
-            segment(t.densityCompact, .compact)
-            Rectangle().fill(theme.border).frame(width: 1, height: 14)
-            segment(t.densityBalanced, .balanced)
-            Rectangle().fill(theme.border).frame(width: 1, height: 14)
-            segment(t.densityFull, .full)
-        }
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-        .help(t.menuBarDensityHelp)
-    }
-
-    private func segment(_ title: String, _ density: MenuBarDensity) -> some View {
-        let selected = appState.menuBarPreset == density
-        return Button {
-            appState.applyMenuBarPreset(density)
-        } label: {
-            Text(title)
-                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(selected ? theme.accent : theme.soft)
-                .frame(width: 22, height: 18)
-                .background(selected ? theme.accent.opacity(0.12) : Color.clear)
-        }
-        .buttonStyle(.plain)
+        SketchSegments(theme: theme, id: "density",
+                       options: [(t.densityCompact, MenuBarDensity.compact),
+                                 (t.densityBalanced, .balanced),
+                                 (t.densityFull, .full)],
+                       selected: appState.menuBarPreset, segmentWidth: 22) { appState.applyMenuBarPreset($0) }
+            .help(t.menuBarDensityHelp)
     }
 }
 
@@ -416,12 +456,12 @@ struct FooterBar: View {
                 appState.setLaunchAtLogin(!appState.launchAtLogin)
             }
             Text(appState.t.launchAtLogin)
-                .font(.system(size: 12))
-                .foregroundStyle(theme.soft)
+                .font(MmFont.hand(13))
+                .foregroundStyle(theme.ink)
             Spacer()
             Button(appState.t.quit) { NSApp.terminate(nil) }
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
+                .font(MmFont.hand(13, bold: true))
                 .foregroundStyle(theme.soft)
         }
     }

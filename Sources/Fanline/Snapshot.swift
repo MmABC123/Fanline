@@ -57,11 +57,13 @@ enum SnapshotRenderer {
         }
     }
 
+    /// Drawn like the in-app chart: sketched axes with arrowheads, curves inked twice with a slight tremor,
+    /// and a red dimension line over the climb to full speed.
     private static func modeCurveSVG(_ mode: FanControlMode) -> String {
-        let width = 160.0, height = 80.0, inset = 6.0, top = 8.0, bottom = 14.0
-        let accent = "#0A93A0", hot = "#D4572A", muted = "#8B9292"
+        let width = 160.0, height = 80.0, left = 8.0, right = 12.0, top = 9.0, bottom = 18.0
+        let accent = "#3E7FC4", hot = "#D4572A", muted = "#8B9292"
         func x(_ celsius: Double) -> Double {
-            inset + (celsius - FanCurveChart.minCelsius) / (FanCurveChart.maxCelsius - FanCurveChart.minCelsius) * (width - inset * 2)
+            left + (celsius - FanCurveChart.minCelsius) / (FanCurveChart.maxCelsius - FanCurveChart.minCelsius) * (width - left - right)
         }
         func y(_ ratio: Double) -> Double { height - bottom - min(max(ratio, 0), 1) * (height - top - bottom) }
         func f(_ v: Double) -> String { String(format: "%.1f", v) }
@@ -71,27 +73,53 @@ enum SnapshotRenderer {
                 (x($0), y(curve($0)))
             }
         }
+        func tremble(_ points: [(Double, Double)], seed: UInt64, amp: CGFloat, every: Int) -> [(Double, Double)] {
+            Sketch.tremble(points.map { CGPoint(x: $0.0, y: $0.1) }, seed: seed, amp: amp, every: every)
+                .map { (Double($0.x), Double($0.y)) }
+        }
+        func arrow(tipX: Double, tipY: Double, angle: Double, size: Double = 4) -> String {
+            let a1 = angle - 0.45, a2 = angle + 0.45
+            return "M\(f(tipX - size * cos(a1))) \(f(tipY - size * sin(a1))) L\(f(tipX)) \(f(tipY)) L\(f(tipX - size * cos(a2))) \(f(tipY - size * sin(a2)))"
+        }
+        let pencil = "fill=\"none\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+        /// A curve inked twice: a firm stroke, then a lighter pass slightly off it.
+        func ink(_ points: [(Double, Double)], _ color: String, seed: String, from: Int, to: Int) -> String {
+            let firm = tremble(points, seed: Sketch.seed(seed), amp: 0.5, every: 7)
+            let light = tremble(points, seed: Sketch.seed(seed) &+ 11, amp: 1.0, every: 5)
+            return "\n<path d=\"\(smoothSVGPath(firm, from: from, to: to))\" stroke=\"\(color)\" fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+                + "\n<path d=\"\(smoothSVGPath(light, from: from, to: to))\" stroke=\"\(color)\" stroke-opacity=\"0.4\" fill=\"none\" stroke-width=\"0.8\" stroke-linecap=\"round\"/>"
+        }
 
+        // Axes with arrowheads.
+        let x0 = left, y0 = y(0), xEnd = width - 4, yEnd = top - 5
         var body = """
-        <line x1="\(f(inset))" y1="\(f(y(0)))" x2="\(f(width - inset))" y2="\(f(y(0)))" stroke="\(muted)" stroke-opacity="0.45" stroke-width="1"/>
+        <path d="M\(f(x0)) \(f(y0)) Q\(f((x0 + xEnd) / 2)) \(f(y0 + 0.8)) \(f(xEnd)) \(f(y0 - 0.3)) \(arrow(tipX: xEnd, tipY: y0 - 0.3, angle: 0))" stroke="\(muted)" \(pencil)/>
+        <path d="M\(f(x0)) \(f(y0 + 2)) Q\(f(x0 - 0.7)) \(f((y0 + yEnd) / 2)) \(f(x0 + 0.2)) \(f(yEnd)) \(arrow(tipX: x0 + 0.2, tipY: yEnd, angle: -Double.pi / 2))" stroke="\(muted)" \(pencil)/>
         """
-        let stroke = "fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
         // macOS Auto as measured: the line itself in Auto, a dashed reference behind the curve modes.
         let autoPoints = samples(FanModeProfile.autoReference)
         switch mode {
         case .auto:
-            body += "\n<path d=\"\(smoothSVGPath(autoPoints, from: 0, to: autoPoints.count - 1))\" stroke=\"\(muted)\" \(stroke)/>"
+            body += ink(autoPoints, muted, seed: "curve.auto", from: 0, to: autoPoints.count - 1)
         case .cool, .chill:
-            body += "\n<path d=\"\(smoothSVGPath(autoPoints, from: 0, to: autoPoints.count - 1))\" stroke=\"\(muted)\" stroke-opacity=\"0.6\" stroke-dasharray=\"3 3\" fill=\"none\" stroke-width=\"1.2\" stroke-linecap=\"round\"/>"
+            body += "\n<path d=\"\(smoothSVGPath(autoPoints, from: 0, to: autoPoints.count - 1))\" stroke=\"\(muted)\" stroke-opacity=\"0.7\" stroke-dasharray=\"3 3\" fill=\"none\" stroke-width=\"1\" stroke-linecap=\"round\"/>"
             let profile = mode == .cool ? FanModeProfile.cool : FanModeProfile.chill
-            body += "\n<line x1=\"\(f(x(profile.setpoint)))\" y1=\"\(f(y(0) - 3))\" x2=\"\(f(x(profile.setpoint)))\" y2=\"\(f(y(0) + 3))\" stroke=\"\(hot)\" stroke-width=\"1.2\"/>"
+            let full = profile.curve.points.first(where: { $0.y >= 0.999 })?.x ?? FanCurveChart.maxCelsius
+            let xa = x(profile.setpoint), xb = x(full), dimY = y0 + 8
+            // Extension lines down from the curve, then the dimension line between them.
+            for (celsius, xx) in [(profile.setpoint, xa), (full, xb)] {
+                body += "\n<line x1=\"\(f(xx))\" y1=\"\(f(y(profile.curve(celsius)) + 3))\" x2=\"\(f(xx))\" y2=\"\(f(dimY + 3))\" stroke=\"\(muted)\" stroke-width=\"0.7\" stroke-dasharray=\"2 2\"/>"
+            }
+            body += "\n<path d=\"M\(f(xa)) \(f(dimY)) L\(f(xb)) \(f(dimY)) \(arrow(tipX: xa, tipY: dimY, angle: .pi, size: 3.5)) \(arrow(tipX: xb, tipY: dimY, angle: 0, size: 3.5))\" stroke=\"\(hot)\" \(pencil)/>"
             let points = samples(profile.curve)
             let split = Int((profile.setpoint - FanCurveChart.minCelsius).rounded())
-            body += "\n<path d=\"\(smoothSVGPath(points, from: 0, to: split))\" stroke=\"\(accent)\" \(stroke)/>"
-            body += "\n<path d=\"\(smoothSVGPath(points, from: split, to: points.count - 1))\" stroke=\"\(hot)\" \(stroke)/>"
+            body += ink(points, accent, seed: "curve." + mode.rawValue, from: 0, to: split)
+            body += ink(points, hot, seed: "curve." + mode.rawValue, from: split, to: points.count - 1)
         case .manual:
-            body += "\n<path d=\"M\(f(x(40))) \(f(y(0.45))) L\(f(x(105))) \(f(y(0.45)))\" stroke=\"\(accent)\" \(stroke)/>"
-            body += "\n<circle cx=\"\(f(x(72)))\" cy=\"\(f(y(0.45)))\" r=\"4\" fill=\"\(accent)\"/>"
+            let line = [(x(40), y(0.45)), (x(105), y(0.45))]
+            body += "\n<path d=\"M\(f(line[0].0)) \(f(line[0].1)) Q\(f(x(72))) \(f(y(0.45) + 0.9)) \(f(line[1].0)) \(f(line[1].1))\" stroke=\"\(accent)\" fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\"/>"
+            body += "\n<circle cx=\"\(f(x(72)))\" cy=\"\(f(y(0.45)))\" r=\"2.6\" fill=\"\(accent)\"/>"
+            body += "\n<circle cx=\"\(f(x(72)))\" cy=\"\(f(y(0.45)))\" r=\"5.5\" fill=\"none\" stroke=\"\(accent)\" stroke-width=\"0.9\"/>"
         }
         return """
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 \(Int(width)) \(Int(height))" width="\(Int(width))" height="\(Int(height))">

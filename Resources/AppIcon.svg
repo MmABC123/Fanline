@@ -1,23 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024">
   <defs>
-    <linearGradient id="bg-c3" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#222423"/>
-      <stop offset="100%" stop-color="#151615"/>
-    </linearGradient>
-    <filter id="sh-c3" x="-10%" y="-10%" width="120%" height="125%">
-      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000000" flood-opacity="0.22"/>
+    <clipPath id="sheet"><rect x="10" y="10" width="100" height="100" rx="22.50"/></clipPath>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="3" flood-color="#000000" flood-opacity="0.22"/>
     </filter>
   </defs>
-  <rect x="10" y="10" width="100" height="100" rx="22.5" fill="url(#bg-c3)" stroke="#323636" stroke-width="1.2" filter="url(#sh-c3)"/>
-  <path d="M 33.58 81.4 A 34 34 0 0 1 26.57 66.5" fill="none" stroke="#0799A5" stroke-width="5.6" stroke-linecap="round"/>
-  <path d="M 26.25 55.86 A 34 34 0 0 1 32.16 40.5" fill="none" stroke="#0799A5" stroke-width="5.6" stroke-linecap="round"/>
-  <path d="M 39.54 32.85 A 34 34 0 0 1 54.68 26.42" fill="none" stroke="#0799A5" stroke-width="5.6" stroke-linecap="round"/>
-  <path d="M 65.32 26.42 A 34 34 0 0 1 80.46 32.85" fill="none" stroke="#0799A5" stroke-width="5.6" stroke-linecap="round"/>
-  <path d="M 87.84 40.5 A 34 34 0 0 1 93.75 55.86" fill="none" stroke="#0799A5" stroke-width="5.6" stroke-linecap="round"/>
-  <path d="M 93.43 66.5 A 34 34 0 0 1 86.42 81.4" fill="none" stroke="#DE5723" stroke-width="5.6" stroke-linecap="round"/>
-  <circle cx="60" cy="60" r="18.5" fill="#232524" stroke="#2E3232" stroke-width="1.3"/>
-  <circle cx="60" cy="60" r="13.5" fill="#1A1B1A" stroke="#E2E3E2" stroke-width="1.6"/>
-  <line x1="60" y1="60" x2="69.74" y2="56.07" stroke="#0799A5" stroke-width="2.4" stroke-linecap="round"/>
-  <circle cx="60" cy="60" r="2.6" fill="#E2E3E2"/>
-  <line x1="53" y1="90" x2="67" y2="90" stroke="#2E3232" stroke-width="2" stroke-linecap="round"/>
+  <rect x="10" y="10" width="100" height="100" rx="22.50" fill="#F5F1E6" filter="url(#shadow)"/>
+  <g clip-path="url(#sheet)">
+    <path d="M10.00 10V110M10 10.00H110" stroke="#4682BE" stroke-opacity="0.30" stroke-width="0.5"/>
+    <path d="M15.00 10V110M10 15.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M20.00 10V110M10 20.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M25.00 10V110M10 25.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M30.00 10V110M10 30.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M35.00 10V110M10 35.00H110" stroke="#4682BE" stroke-opacity="0.30" stroke-width="0.5"/>
+    <path d="M40.00 10V110M10 40.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M45.00 10V110M10 45.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M50.00 10V110M10 50.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M55.00 10V110M10 55.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M60.00 10V110M10 60.00H110" stroke="#4682BE" stroke-opacity="0.30" stroke-width="0.5"/>
+    <path d="M65.00 10V110M10 65.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M70.00 10V110M10 70.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M75.00 10V110M10 75.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M80.00 10V110M10 80.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M85.00 10V110M10 85.00H110" stroke="#4682BE" stroke-opacity="0.30" stroke-width="0.5"/>
+    <path d="M90.00 10V110M10 90.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M95.00 10V110M10 95.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M100.00 10V110M10 100.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M105.00 10V110M10 105.00H110" stroke="#4682BE" stroke-opacity="0.14" stroke-width="0.5"/>
+    <path d="M110.00 10V110M10 110.00H110" stroke="#4682BE" stroke-opacity="0.30" stroke-width="0.5"/>
+  </g>
+  <rect x="16" y="16" width="88" height="88" rx="17" fill="none" stroke="#27303B" stroke-opacity="0.39" stroke-width="0.8"/>
+  <path d="M 33.58 81.40 A 34.00 34.00 0 0 1 26.62 66.49" fill="none" stroke="#27303B" stroke-width="5.20" stroke-linecap="round"/>
+  <path d="M 34.48 80.70 A 34.00 34.00 0 0 1 27.52 65.79" fill="none" stroke="#27303B" stroke-opacity="0.35" stroke-width="1.30" stroke-linecap="round"/>
+  <path d="M 26.25 55.86 A 34.00 34.00 0 0 1 32.15 40.50" fill="none" stroke="#27303B" stroke-width="5.20" stroke-linecap="round"/>
+  <path d="M 27.15 55.16 A 34.00 34.00 0 0 1 33.05 39.80" fill="none" stroke="#27303B" stroke-opacity="0.35" stroke-width="1.30" stroke-linecap="round"/>
+  <path d="M 39.54 32.85 A 34.00 34.00 0 0 1 54.68 26.42" fill="none" stroke="#27303B" stroke-width="5.20" stroke-linecap="round"/>
+  <path d="M 40.44 32.15 A 34.00 34.00 0 0 1 55.58 25.72" fill="none" stroke="#27303B" stroke-opacity="0.35" stroke-width="1.30" stroke-linecap="round"/>
+  <path d="M 65.32 26.42 A 34.00 34.00 0 0 1 80.46 32.85" fill="none" stroke="#27303B" stroke-width="5.20" stroke-linecap="round"/>
+  <path d="M 66.22 25.72 A 34.00 34.00 0 0 1 81.36 32.15" fill="none" stroke="#27303B" stroke-opacity="0.35" stroke-width="1.30" stroke-linecap="round"/>
+  <path d="M 87.85 40.50 A 34.00 34.00 0 0 1 93.75 55.86" fill="none" stroke="#27303B" stroke-width="5.20" stroke-linecap="round"/>
+  <path d="M 88.75 39.80 A 34.00 34.00 0 0 1 94.65 55.16" fill="none" stroke="#27303B" stroke-opacity="0.35" stroke-width="1.30" stroke-linecap="round"/>
+  <path d="M 93.38 66.49 A 34.00 34.00 0 0 1 86.42 81.40" fill="none" stroke="#C4432A" stroke-width="5.20" stroke-linecap="round"/>
+  <path d="M 94.28 65.79 A 34.00 34.00 0 0 1 87.32 80.70" fill="none" stroke="#C4432A" stroke-opacity="0.35" stroke-width="1.30" stroke-linecap="round"/>
+  <line x1="38.00" y1="60.00" x2="82.00" y2="60.00" stroke="#27303B" stroke-opacity="0.55" stroke-width="0.90" stroke-linecap="round" stroke-dasharray="7.00 2.00 1.50 2.00"/>
+  <line x1="60.00" y1="38.00" x2="60.00" y2="82.00" stroke="#27303B" stroke-opacity="0.55" stroke-width="0.90" stroke-linecap="round" stroke-dasharray="7.00 2.00 1.50 2.00"/>
+  <circle cx="60" cy="60" r="13.50" fill="#F5F1E6" stroke="#27303B" stroke-width="1.70"/>
+  <path d="M 47.35 59.42 A 13.50 13.50 0 0 1 59.62 47.15" fill="none" stroke="#27303B" stroke-opacity="0.30" stroke-width="0.80" stroke-linecap="round"/>
+  <line x1="60.00" y1="60.00" x2="70.13" y2="55.70" stroke="#1F5FA8" stroke-width="2.60" stroke-linecap="round"/>
+  <circle cx="60" cy="60" r="2.80" fill="#27303B" />
+  <line x1="49.00" y1="91.00" x2="71.00" y2="91.00" stroke="#C4432A" stroke-width="1.30" stroke-linecap="round"/>
+  <line x1="49.00" y1="91.00" x2="52.00" y2="88.60" stroke="#C4432A" stroke-width="1.30" stroke-linecap="round"/>
+  <line x1="49.00" y1="91.00" x2="52.00" y2="93.40" stroke="#C4432A" stroke-width="1.30" stroke-linecap="round"/>
+  <line x1="71.00" y1="91.00" x2="68.00" y2="88.60" stroke="#C4432A" stroke-width="1.30" stroke-linecap="round"/>
+  <line x1="71.00" y1="91.00" x2="68.00" y2="93.40" stroke="#C4432A" stroke-width="1.30" stroke-linecap="round"/>
+  <rect x="10.45" y="10.45" width="99.1" height="99.1" rx="22.05" fill="none" stroke="#27303B" stroke-opacity="0.45" stroke-width="0.9"/>
 </svg>

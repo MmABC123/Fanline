@@ -10,12 +10,10 @@ struct MenuBarSettingsSection: View {
         let width = appState.menuBarWidth
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(t.menuBarSection)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.ink)
+                SectionTitle(theme: theme, text: t.menuBarSection)
                 Spacer()
                 Text(t.menuBarWidth(Int(width)))
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(MmFont.mono(11.5))
                     .foregroundStyle(width > MenuBarFormat.notchFriendlyWidth ? theme.amber : theme.soft)
             }
 
@@ -23,7 +21,7 @@ struct MenuBarSettingsSection: View {
 
             if width > MenuBarFormat.notchFriendlyWidth {
                 Text(t.menuBarNotchWarning)
-                    .font(.system(size: 10.5))
+                    .font(MmFont.hand(12))
                     .foregroundStyle(theme.amber)
             }
 
@@ -49,8 +47,7 @@ struct MenuBarSettingsSection: View {
             .foregroundStyle(theme.ink)
             .padding(.horizontal, 6)
             .frame(height: 20)
-            .background(theme.surface, in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border, lineWidth: 1))
+            .sketchBorder(theme.ink.opacity(0.8), id: "preview.item", lineWidth: 0.9, fill: theme.surface)
 
             Image(systemName: "wifi")
                 .font(.system(size: 11, weight: .medium))
@@ -60,39 +57,39 @@ struct MenuBarSettingsSection: View {
                 .foregroundStyle(theme.soft)
         }
         .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.border.opacity(0.6), lineWidth: 1))
+        .frame(height: 30)
+        .sketchBorder(theme.border, id: "preview.bar", lineWidth: 0.8, dashed: true, fill: theme.surfaceMuted)
     }
 
     private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Text(label)
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(MmFont.hand(12))
                 .foregroundStyle(theme.soft)
                 .frame(width: 64, alignment: .leading)
-                .padding(.top, 3)
+                .padding(.top, 1)
             content()
         }
     }
 
     private func itemGrid(t: Strings) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 6)], alignment: .leading, spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], alignment: .leading, spacing: 8) {
             ForEach(MenuBarItem.allCases, id: \.self) { item in
                 let selected = appState.menuBarItems.contains(item)
                 Button {
                     appState.toggleMenuBarItem(item)
                 } label: {
-                    Text(name(of: item, t: t))
-                        .font(.system(size: 10.5, weight: .medium))
+                    // Shown items are inked solid; hidden ones dashed, like hidden lines on a drawing.
+                    Text((selected ? "✓ " : "") + name(of: item, t: t))
+                        .font(MmFont.hand(12, bold: selected))
                         .foregroundStyle(selected ? theme.accent : theme.soft)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
                         .frame(height: 22)
-                        .background(selected ? theme.accent.opacity(0.12) : theme.surface,
-                                    in: RoundedRectangle(cornerRadius: 5))
-                        .overlay(RoundedRectangle(cornerRadius: 5)
-                            .strokeBorder(selected ? theme.accent.opacity(0.5) : theme.border, lineWidth: 1))
+                        .contentShape(Rectangle())
+                        .sketchBorder(selected ? theme.accent : theme.border, id: "item.\(item)",
+                                      lineWidth: selected ? 1 : 0.8, dashed: !selected,
+                                      fill: selected ? theme.selectionFill : nil)
                 }
                 .buttonStyle(.plain)
             }

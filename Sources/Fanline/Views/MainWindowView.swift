@@ -14,7 +14,7 @@ public struct MainWindowView: View {
     public var body: some View {
         VStack(spacing: 0) {
             titleBar
-            Divider1px(theme: theme)
+            divider("top")
             VStack(alignment: .leading, spacing: 12) {
                 MetricRow(appState: appState, theme: theme, valueSize: 20, spacing: 18, showsDetails: true)
                 NetworkRow(appState: appState, theme: theme)
@@ -22,25 +22,35 @@ public struct MainWindowView: View {
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
-            Divider1px(theme: theme)
+            divider("history")
             historySection
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
-            Divider1px(theme: theme)
+            divider("fan")
             FanControlSection(appState: appState, theme: theme)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
-            Divider1px(theme: theme)
+            divider("menubar")
             MenuBarSettingsSection(appState: appState, theme: theme)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
-            Divider1px(theme: theme)
-            FooterBar(appState: appState, theme: theme)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+            divider("footer")
+            HStack(alignment: .bottom, spacing: 12) {
+                FooterBar(appState: appState, theme: theme)
+                    .padding(.bottom, 4)
+                TitleBlock(appState: appState, theme: theme)
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 9)
+            .padding(.top, 12)
+            .padding(.bottom, 9)
         }
         .frame(width: 440)
-        .background(theme.bg)
+        .draftingSheet(theme, id: "window")
+    }
+
+    private func divider(_ id: String) -> some View {
+        SketchDivider(theme: theme, id: "window." + id).padding(.horizontal, 9)
     }
 
     /// The window uses a transparent, full-size title bar; leave room for the traffic lights on the left.
@@ -52,7 +62,7 @@ public struct MainWindowView: View {
                 appState.isWindowPinned.toggle()
             } label: {
                 Image(systemName: appState.isWindowPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(appState.isWindowPinned ? theme.accent : theme.soft)
                     .frame(width: 22, height: 20)
             }
@@ -60,24 +70,22 @@ public struct MainWindowView: View {
             .help(appState.t.pinWindow)
         }
         .padding(.leading, 80)
-        .padding(.trailing, 14)
-        .frame(height: 38)
+        .padding(.trailing, 18)
+        .frame(height: 40)
     }
 
     private var historySection: some View {
         let t = appState.t
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(t.last5Minutes)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.ink)
+                SectionTitle(theme: theme, text: t.last5Minutes)
                 Spacer()
-                legend(color: theme.terracotta, label: t.temperature)
+                legend(.line(theme.terracotta), label: t.temperature)
                 if appState.hasFans {
-                    legend(color: theme.accent, label: t.fan)
+                    legend(.hatch(theme.accent), label: t.fan)
                 }
                 if appState.thermalHistory.contains(where: \.isThrottling) {
-                    legend(color: theme.terracotta.opacity(0.25), label: t.throttled)
+                    legend(.hatch(theme.terracotta), label: t.throttled)
                 }
             }
 
@@ -96,16 +104,36 @@ public struct MainWindowView: View {
                 Spacer()
                 Text(t.now)
             }
-            .font(.system(size: 10, design: .monospaced))
+            .font(MmFont.hand(11))
             .foregroundStyle(theme.soft)
         }
     }
 
-    private func legend(color: Color, label: String) -> some View {
+    private enum LegendSwatch {
+        case line(Color)
+        case hatch(Color)
+    }
+
+    private func legend(_ swatch: LegendSwatch, label: String) -> some View {
         HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 1).fill(color).frame(width: 10, height: 3)
+            Canvas { context, size in
+                let box = CGRect(origin: .zero, size: size)
+                switch swatch {
+                case .line(let color):
+                    context.stroke(Sketch.line(from: CGPoint(x: 0, y: size.height / 2),
+                                               to: CGPoint(x: size.width, y: size.height / 2), seed: Sketch.seed(label)),
+                                   with: .color(color), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                case .hatch(let color):
+                    context.drawLayer { layer in
+                        layer.clip(to: Path(box))
+                        layer.stroke(Sketch.hatch(box, spacing: 2.6), with: .color(color.opacity(0.8)), lineWidth: 0.8)
+                    }
+                    context.stroke(Path(box.insetBy(dx: 0.3, dy: 0.3)), with: .color(color), lineWidth: 0.6)
+                }
+            }
+            .frame(width: 12, height: 7)
             Text(label)
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(MmFont.hand(11.5))
                 .foregroundStyle(theme.soft)
         }
         .padding(.leading, 8)
@@ -129,13 +157,22 @@ struct HistoryChart: View {
             func x(_ index: Int, count: Int) -> CGFloat {
                 size.width * CGFloat(capacity - count + index) / CGFloat(slots)
             }
+            let full = CGRect(origin: .zero, size: size)
 
-            // Throttled periods (thermal state serious or critical) as background bands.
+            // Throttled periods (thermal state serious or critical) cross-hatched in red pencil.
             let slotWidth = size.width / CGFloat(slots)
+            var throttled = Path()
             for (index, level) in thermal.enumerated() where level.isThrottling {
-                let rect = CGRect(x: x(index, count: thermal.count) - slotWidth / 2, y: 0,
-                                  width: slotWidth + 0.5, height: size.height)
-                context.fill(Path(rect), with: .color(theme.terracotta.opacity(level == .critical ? 0.2 : 0.12)))
+                throttled.addRect(CGRect(x: x(index, count: thermal.count) - slotWidth / 2, y: 0,
+                                         width: slotWidth + 0.5, height: size.height))
+            }
+            if !throttled.isEmpty {
+                context.drawLayer { layer in
+                    layer.clip(to: throttled)
+                    layer.stroke(Sketch.hatch(full, spacing: 4), with: .color(theme.terracotta.opacity(0.35)), lineWidth: 0.6)
+                    layer.stroke(Sketch.hatch(full, spacing: 4, reversed: true),
+                                 with: .color(theme.terracotta.opacity(0.35)), lineWidth: 0.6)
+                }
             }
 
             // Guide lines at 50 °C and 80 °C.
@@ -144,28 +181,35 @@ struct HistoryChart: View {
                 var guide = Path()
                 guide.move(to: CGPoint(x: 0, y: y))
                 guide.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(guide, with: .color(theme.border.opacity(0.7)),
-                               style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                context.stroke(guide, with: .color(theme.soft.opacity(0.6)),
+                               style: StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
                 context.draw(
-                    Text("\(Int(celsius))°").font(.system(size: 9, design: .monospaced)).foregroundColor(theme.soft),
-                    at: CGPoint(x: size.width - 2, y: y - 7), anchor: .trailing
+                    Text("\(Int(celsius))°").font(MmFont.hand(10.5)).foregroundColor(theme.soft),
+                    at: CGPoint(x: size.width - 2, y: y - 8), anchor: .trailing
                 )
             }
 
-            // Fan RPM area.
+            // Fan RPM as a hatched area with an inked top edge.
             if fanMax > 0, fans.count > 1 {
-                var area = Path()
+                var area = Path(), edge = Path()
                 area.move(to: CGPoint(x: x(0, count: fans.count), y: size.height))
                 for (index, rpm) in fans.enumerated() {
-                    let y = size.height * (1 - CGFloat(min(max(rpm / fanMax, 0), 1)))
-                    area.addLine(to: CGPoint(x: x(index, count: fans.count), y: y))
+                    let point = CGPoint(x: x(index, count: fans.count),
+                                        y: size.height * (1 - CGFloat(min(max(rpm / fanMax, 0), 1))))
+                    area.addLine(to: point)
+                    if index == 0 { edge.move(to: point) } else { edge.addLine(to: point) }
                 }
                 area.addLine(to: CGPoint(x: x(fans.count - 1, count: fans.count), y: size.height))
                 area.closeSubpath()
-                context.fill(area, with: .color(theme.accent.opacity(0.22)))
+                context.drawLayer { layer in
+                    layer.clip(to: area)
+                    layer.stroke(Sketch.hatch(full, spacing: 3.5), with: .color(theme.accent.opacity(0.55)), lineWidth: 0.7)
+                }
+                context.stroke(edge, with: .color(theme.accent.opacity(0.85)),
+                               style: StrokeStyle(lineWidth: 0.9, lineJoin: .round))
             }
 
-            // Temperature line; skip samples with no reading.
+            // Temperature line, inked twice; skip samples with no reading.
             var line = Path()
             var penDown = false
             for (index, celsius) in temps.enumerated() {
@@ -184,13 +228,63 @@ struct HistoryChart: View {
                     penDown = true
                 }
             }
-            context.stroke(line, with: .color(theme.terracotta), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
+            context.stroke(line, with: .color(theme.terracotta), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            context.stroke(line.offsetBy(dx: 0.4, dy: 0.9), with: .color(theme.terracotta.opacity(0.35)),
+                           style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round))
 
             // Baseline.
-            var baseline = Path()
-            baseline.move(to: CGPoint(x: 0, y: size.height - 0.5))
-            baseline.addLine(to: CGPoint(x: size.width, y: size.height - 0.5))
-            context.stroke(baseline, with: .color(theme.border), lineWidth: 1)
+            context.stroke(Sketch.line(from: CGPoint(x: 0, y: size.height - 0.5),
+                                       to: CGPoint(x: size.width, y: size.height - 0.5), seed: Sketch.seed("history.base")),
+                           with: .color(theme.ink.opacity(0.75)), lineWidth: 0.9)
         }
+    }
+}
+
+/// The title block in the corner of every drawing: what this is, which mode it's in, today's date.
+struct TitleBlock: View {
+    @ObservedObject var appState: AppState
+    let theme: MmTheme
+
+    var body: some View {
+        let t = appState.t
+        let mode: String
+        switch appState.fanMode {
+        case .auto: mode = t.auto
+        case .cool: mode = t.cool
+        case .chill: mode = t.chill
+        case .manual: mode = t.manual
+        }
+        return VStack(spacing: 0) {
+            cell("FANLINE · " + t.fan.uppercased(), bold: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            rule
+            HStack(spacing: 0) {
+                cell(mode.uppercased())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SketchLineShape(seed: Sketch.seed("tb.v"))
+                    .stroke(theme.border, lineWidth: 0.6)
+                    .frame(width: 16, height: 1)
+                    .rotationEffect(.degrees(90))
+                    .frame(width: 1, height: 16)
+                cell(Date.now.formatted(.iso8601.year().month().day()))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(width: 168)
+        .sketchBorder(theme.ink.opacity(0.8), id: "titleblock", lineWidth: 0.9)
+    }
+
+    private var rule: some View {
+        SketchLineShape(seed: Sketch.seed("tb.h")).stroke(theme.border, lineWidth: 0.6).frame(height: 1)
+    }
+
+    private func cell(_ text: String, bold: Bool = false) -> some View {
+        Text(text)
+            .font(MmFont.mono(8.5, weight: bold ? .semibold : .regular))
+            .tracking(0.8)
+            .foregroundStyle(bold ? theme.ink : theme.soft)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
     }
 }

@@ -56,11 +56,15 @@ echo "[3/4] Compiling native macOS app (Fanline)..."
   -o "$APP_BUNDLE/Contents/MacOS/Fanline"
 
 echo "[4/4] Writing Info.plist & resources for Fanline.app..."
-ICON_FILE="$ROOT_DIR/Resources/AppIcon.icns"
-if [[ ! -f "$ICON_FILE" ]]; then
-  "${SWIFTC%c}" -sdk "$SDK_PATH" -module-cache-path "$MODULE_CACHE" "$ROOT_DIR/scripts/generate_icon.swift" "$ICON_FILE"
-fi
-cp -f "$ICON_FILE" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+# AppIcon is the paper icon Finder shows; AppIcon-Dark is the blueprint one the app puts in the Dock in dark mode.
+for VARIANT in light dark; do
+  ICON_NAME="AppIcon"; [[ "$VARIANT" == dark ]] && ICON_NAME="AppIcon-Dark"
+  ICON_FILE="$ROOT_DIR/Resources/$ICON_NAME.icns"
+  if [[ ! -f "$ICON_FILE" ]]; then
+    "${SWIFTC%c}" -sdk "$SDK_PATH" -module-cache-path "$MODULE_CACHE" "$ROOT_DIR/scripts/generate_icon.swift" "$ICON_FILE" "$VARIANT"
+  fi
+  cp -f "$ICON_FILE" "$APP_BUNDLE/Contents/Resources/$ICON_NAME.icns"
+done
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

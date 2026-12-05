@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!--
+  The GitHub social preview (docs/images/social-preview.png, 1280×640): light mode on drafting paper on the left,
+  dark mode on blueprint blue on the right, split along a section line A–A. It uses the README screenshots and
+  icon, so regenerate those first (Fanline --snapshot docs/images 300), then render this page from the repo root:
+
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --allow-file-access-from-files --force-device-scale-factor=1 --window-size=1280,640 \
+    --screenshot="$PWD/docs/images/social-preview.png" "file://$PWD/scripts/social_preview.html"
+-->
+<html><head><meta charset="utf-8"><title>Fanline social preview</title>
+<style>
+  html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+  .sheet { position: absolute; inset: 0; background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px; }
+  .paper { background-color: #F5F1E6;
+    background-image: linear-gradient(rgba(70,130,190,.30) .8px, transparent .8px), linear-gradient(90deg, rgba(70,130,190,.30) .8px, transparent .8px),
+                      linear-gradient(rgba(70,130,190,.14) .6px, transparent .6px), linear-gradient(90deg, rgba(70,130,190,.14) .6px, transparent .6px); }
+  .blue { background-color: #1C4A80; clip-path: polygon(960px 0, 1280px 0, 1280px 640px, 850px 640px);
+    background-image: linear-gradient(rgba(255,255,255,.17) .8px, transparent .8px), linear-gradient(90deg, rgba(255,255,255,.17) .8px, transparent .8px),
+                      linear-gradient(rgba(255,255,255,.07) .6px, transparent .6px), linear-gradient(90deg, rgba(255,255,255,.07) .6px, transparent .6px); }
+  .abs { position: absolute; }
+  .hand { font-family: Noteworthy, 'Chalkboard SE', cursive; }
+  .shot { position: absolute; filter: drop-shadow(0 12px 26px rgba(0,0,0,.28)); }
+</style></head>
+<body>
+  <div class="sheet paper"></div>
+  <div class="sheet blue"></div>
+
+  <svg class="abs" width="1280" height="640" style="inset:0">
+    <defs>
+      <clipPath id="left"><polygon points="0,0 960,0 850,640 0,640"/></clipPath>
+      <clipPath id="right"><polygon points="960,0 1280,0 1280,640 850,640"/></clipPath>
+    </defs>
+    <!-- The sheet's double frame, in graphite on paper and in chalk on the blueprint. -->
+    <g clip-path="url(#left)" fill="none" stroke="#27303B">
+      <rect x="14" y="14" width="1252" height="612" stroke-opacity=".75" stroke-width="1.6"/>
+      <rect x="21" y="21" width="1238" height="598" stroke-opacity=".3" stroke-width=".8"/>
+    </g>
+    <g clip-path="url(#right)" fill="none" stroke="#F0F6FF">
+      <rect x="14" y="14" width="1252" height="612" stroke-opacity=".75" stroke-width="1.6"/>
+      <rect x="21" y="21" width="1238" height="598" stroke-opacity=".3" stroke-width=".8"/>
+    </g>
+    <!-- Section line A–A with its view arrows. -->
+    <line x1="960" y1="0" x2="850" y2="640" stroke="#C4432A" stroke-width="2.2" stroke-dasharray="24 6 3 6"/>
+    <g fill="none" stroke="#C4432A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 900 48 L 940 48 M 930 40 L 940 48 L 930 56"/>
+      <path d="M 803 600 L 843 600 M 833 592 L 843 600 L 833 608"/>
+    </g>
+    <!-- Dimension line under the tagline. -->
+    <g fill="none" stroke="#C4432A" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 78 556 L 470 556 M 88 548 L 78 556 L 88 564 M 460 548 L 470 556 L 460 564" stroke-width="2.2"/>
+      <path d="M 78 538 V 574 M 470 538 V 574" stroke-width="1" stroke-dasharray="3 3"/>
+    </g>
+    <!-- Callout to the mode picker. -->
+    <g fill="none" stroke="#C4432A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 560 104 C 596 80, 630 82, 660 108"/>
+      <path d="M 647 103 L 660 108 L 656 94"/>
+    </g>
+  </svg>
+
+  <div class="abs hand" style="left:876px;top:22px;font-size:26px;font-weight:700;color:#C4432A">A</div>
+  <div class="abs hand" style="left:778px;top:574px;font-size:26px;font-weight:700;color:#C4432A">A</div>
+
+  <img class="abs" src="../Resources/AppIcon.svg" style="left:66px;top:78px;width:132px;height:132px">
+  <div class="abs" style="left:76px;top:212px;font:700 112px 'DIN Alternate', 'DIN Condensed', sans-serif;color:#27303B;letter-spacing:-1px">Fanline</div>
+  <div class="abs hand" style="left:78px;top:344px;font-size:36px;font-weight:700;line-height:1.25;color:#27303B">Draw how your Mac's fan<br>should behave.</div>
+  <div class="abs" style="left:80px;top:452px;font:500 18px/1.7 'SF Mono', Menlo, monospace;letter-spacing:2px;color:rgba(39,48,59,.62)">FAN CURVES · TEMPERATURES · MENU BAR<br>APPLE SILICON · OPEN SOURCE · SWIFT</div>
+  <div class="abs hand" style="left:204px;top:566px;font-size:21px;color:#C4432A">quiet ←→ cool</div>
+  <div class="abs hand" style="left:458px;top:46px;font-size:23px;color:#C4432A">pick a curve</div>
+
+  <img class="shot" src="../docs/images/window-en-dark.png" style="left:986px;top:70px;width:400px">
+  <img class="shot" src="../docs/images/popover-en-light.png" style="left:588px;top:96px;width:350px">
+
+  <div class="abs hand" style="left:600px;top:592px;font-size:20px;color:rgba(39,48,59,.62)">light mode</div>
+  <div class="abs hand" style="left:1084px;top:28px;font-size:20px;color:rgba(220,234,255,.75)">dark mode</div>
+</body></html>

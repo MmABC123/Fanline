@@ -75,6 +75,8 @@ public struct Strings: Sendable {
     public let curveMacOS: String
     /// Chart label for the extra speed the case / interior adds, in percent.
     public let curveLift: @Sendable (Int) -> String
+    /// Label on the dimension line spanning the climb to full speed.
+    public let curveClimb: String
     public let targetRPM: @Sendable (Int) -> String
 
     // Window
@@ -151,6 +153,7 @@ public struct Strings: Sendable {
         chillRule: "Always ≥25% · case first · climbs from 85°C",
         curveMacOS: "Auto",
         curveLift: { "+\($0)% case" },
+        curveClimb: "climb",
         targetRPM: { "Target ≈\($0) rpm" },
         last5Minutes: "Last 5 min",
         temperature: "Temp",
@@ -220,6 +223,7 @@ public struct Strings: Sendable {
         chillRule: "常驻 ≥25% · 机身优先 · 85°C 起加速",
         curveMacOS: "原厂",
         curveLift: { "机身 +\($0)%" },
+        curveClimb: "爬升",
         targetRPM: { "目标 ≈\($0) rpm" },
         last5Minutes: "近 5 分钟",
         temperature: "温度",

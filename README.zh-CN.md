@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="Resources/AppIcon.svg" width="96" alt="Fanline icon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Resources/AppIcon-Dark.svg">
+    <img src="Resources/AppIcon.svg" width="96" alt="Fanline icon">
+  </picture>
 </p>
 
 <h1 align="center">Fanline</h1>
@@ -182,8 +185,8 @@ xattr -cr /Applications/Fanline.app
 ```text
 docs/images/                 README 截图与模式曲线（自动生成）
 Resources/
-├── AppIcon.icns             应用图标（分段仪表旋钮）
-├── AppIcon.svg              应用图标矢量源文件
+├── AppIcon.icns / .svg      应用图标：绘图纸上的仪表（访达、浅色模式）
+├── AppIcon-Dark.icns / .svg 蓝图版本，深色模式下用于程序坞
 └── MenuBarIcon.svg          菜单栏图标矢量源文件
 Sources/
 ├── CSMCKit/                 C：AppleSMC 读写 + IOHID 温度传感器
@@ -201,7 +204,7 @@ Sources/
                              FanCurveChart、MenuBarSettingsSection、MmDesignSystem
 scripts/
 ├── build_app.sh             原生编译并生成 Fanline.app
-├── generate_icon.swift      生成全尺寸 AppIcon.icns
+├── generate_icon.swift      绘制两款应用图标（.icns 与 .svg）
 ├── install.sh               编译、安装到「应用程序」、更新辅助程序
 ├── package_dmg.sh           一键打包 DMG
 └── uninstall.sh             删除 App、辅助程序和设置

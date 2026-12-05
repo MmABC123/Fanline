@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="Resources/AppIcon.svg" width="96" alt="Fanline icon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Resources/AppIcon-Dark.svg">
+    <img src="Resources/AppIcon.svg" width="96" alt="Fanline icon">
+  </picture>
 </p>
 
 <h1 align="center">Fanline</h1>
@@ -182,8 +185,8 @@ xattr -cr /Applications/Fanline.app
 ```text
 docs/images/                 README screenshots and mode curves (generated)
 Resources/
-├── AppIcon.icns             App icon (segmented gauge knob)
-├── AppIcon.svg              App icon source
+├── AppIcon.icns / .svg      App icon: a gauge on drafting paper (Finder, light mode)
+├── AppIcon-Dark.icns / .svg The blueprint version, used in the Dock in dark mode
 └── MenuBarIcon.svg          Menu bar icon source
 Sources/
 ├── CSMCKit/                 C: AppleSMC read/write + IOHID temperature sensors
@@ -201,7 +204,7 @@ Sources/
                              FanCurveChart, MenuBarSettingsSection, MmDesignSystem
 scripts/
 ├── build_app.sh             Native build that produces Fanline.app
-├── generate_icon.swift      Generates the full-size AppIcon.icns
+├── generate_icon.swift      Draws both app icons (.icns and .svg)
 ├── install.sh               Builds, installs to Applications, refreshes the helper
 ├── package_dmg.sh           Packages a DMG
 └── uninstall.sh             Removes the app, the helper and its settings

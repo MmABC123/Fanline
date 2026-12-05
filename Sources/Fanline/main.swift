@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var mainWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
     private var signalSources: [DispatchSourceSignal] = []
+    private var appearanceObservation: NSKeyValueObservation?
     private let appState = AppState.shared
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -45,6 +46,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateTitle() }
             .store(in: &cancellables)
+
+        // Swap the Dock icon when the Mac switches between light and dark.
+        appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            Task { @MainActor in self?.applyApplicationIcon() }
+        }
 
         appState.$isWindowPinned
             .sink { [weak self] pinned in self?.mainWindow?.level = pinned ? .floating : .normal }
@@ -117,7 +123,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
+            paintPopoverChrome(isDark: button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
         }
+    }
+
+    /// NSPopover draws its own material behind the content, which shows in the arrow. Lay the sheet color
+    /// over that frame so the arrow belongs to the drawing (paper in light mode, blueprint blue in dark).
+    private func paintPopoverChrome(isDark: Bool) {
+        guard let frameView = popover.contentViewController?.view.window?.contentView?.superview else { return }
+        let identifier = NSUserInterfaceItemIdentifier("FanlineSheetBackground")
+        let backing = frameView.subviews.first { $0.identifier == identifier } ?? {
+            let view = NSView(frame: frameView.bounds)
+            view.identifier = identifier
+            view.autoresizingMask = [.width, .height]
+            view.wantsLayer = true
+            frameView.addSubview(view, positioned: .below, relativeTo: nil)
+            return view
+        }()
+        backing.layer?.backgroundColor = MmTheme.sheetNSColor(isDark: isDark).cgColor
     }
 
     /// Text and fixed width of the status item; called after every state change.
@@ -137,8 +160,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Explicitly sets `applicationIconImage` so the Dock tile refreshes immediately when
     /// switching from `.accessory` to `.regular` (and bypasses stale LaunchServices caches).
+    /// Also picks the icon for the Mac's appearance: the drafting-paper icon in light mode, the blueprint
+    /// one in dark mode (Finder always shows the paper icon from the bundle).
     private func applyApplicationIcon() {
-        guard let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        guard let url = Bundle.main.url(forResource: isDark ? "AppIcon-Dark" : "AppIcon", withExtension: "icns")
+                ?? Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
               let icon = NSImage(contentsOf: url) else {
             return
         }

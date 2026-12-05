@@ -17,23 +17,24 @@ public struct MenuBarPopoverView: View {
             MetricRow(appState: appState, theme: theme)
             NetworkRow(appState: appState, theme: theme)
             InsightRow(appState: appState, theme: theme)
-            Divider1px(theme: theme)
+            SketchDivider(theme: theme, id: "popover.fan")
             FanControlSection(appState: appState, theme: theme)
-            Divider1px(theme: theme)
+            SketchDivider(theme: theme, id: "popover.footer")
             FooterBar(appState: appState, theme: theme)
             HStack(spacing: 8) {
                 LanguageToggle(appState: appState, theme: theme)
                 Spacer()
                 Button(action: onOpenWindow) {
                     Text("↗ " + appState.t.openWindow)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(MmFont.hand(13, bold: true))
                         .foregroundStyle(theme.accent)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(16)
-        .frame(width: 300)
-        .background(theme.bg)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .frame(width: 308)
+        .draftingSheet(theme, id: "popover")
     }
 }
