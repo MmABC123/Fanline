@@ -8,7 +8,7 @@
 <h1 align="center">Fanline</h1>
 
 <p align="center">
-  <b>Draw how your Mac's fan should behave.</b><br>
+  <b>Quiet when you want it, cool when you need it.</b><br>
   Open-source fan control &amp; temperature monitor for Apple Silicon Macs such as the MacBook Pro:<br>
   quiet and cool fan curves, live CPU/GPU temperatures and fan speed in the menu bar.
 </p>
@@ -22,14 +22,7 @@
 <p align="center"><a href="#install"><b>⬇ Install (about 5 minutes)</b></a> · <a href="#uninstall">Uninstall</a></p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-en-dark.png">
-    <img src="docs/images/popover-en-light.png" width="316" align="top" alt="Menu bar popover">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-en-dark.png">
-    <img src="docs/images/window-en-light.png" width="456" align="top" alt="Main window with 5-minute history">
-  </picture>
+  <img src="docs/images/social-preview.png" width="880" alt="Fanline: the menu bar popover in light mode and the main window in dark mode">
 </p>
 
 | <img src="docs/images/mode-auto.svg" width="150" alt="Auto"> | <img src="docs/images/mode-cool.svg" width="150" alt="Cool"> | <img src="docs/images/mode-chill.svg" width="150" alt="Chill"> | <img src="docs/images/mode-manual.svg" width="150" alt="Manual"> |
@@ -37,6 +30,9 @@
 | **Auto**<br>macOS decides | **Cool**<br>always on, quiet, climbs from 90°C | **Chill**<br>case first, climbs from 85°C | **Manual**<br>fixed speed |
 
 <p align="center"><sub>Each mode is a curve from CPU temperature (40–105°C) to fan speed. The orange part is where the mode climbs toward full speed; the dashed line is macOS Auto as measured on an M3 MacBook Pro.</sub></p>
+
+> [!TIP]
+> **These four modes are a starting point, not the answer.** Fanline is made to be changed: sit down with an AI coding assistant (Claude Code or similar), tell it how you want your Mac to feel (silent, a cool palm rest, never throttling), and design a fan mode of your own. No Swift needed. [Here's how ↓](#design-your-own-fan-mode-with-ai)
 
 A tiny native macOS menu bar app for two things: **seeing what your Mac is doing** (temperature, power, memory pressure, network speed, what's heating it up) and **deciding how its fan behaves**. No third-party dependencies. Requires macOS 14+ on Apple Silicon.
 
@@ -95,6 +91,35 @@ It hands the fan back to macOS, then removes the app, the fan helper (asks for y
 
 ---
 
+## Design your own fan mode with AI
+
+How a fan should behave is personal. One person wants silence and doesn't mind a warm palm rest; another wants the case cool on their lap; another only cares about the chip never throttling. It also depends on your Mac, your desk, your room, and your ears. No preset fits everyone, including the ones in this repo.
+
+Fanline is meant to be changed, and you don't need to know Swift to do it. An AI coding assistant can read the code, measure your Mac, and write the mode for you; you judge the result by ear and by touch. **This project is an invitation: work with an AI to design the fan modes you actually want.**
+
+That's how Fanline's own modes came about. We read every temperature sensor on the test Mac, ran full-load tests while logging them, found which sensors track the chip, the interior, and the case, and shaped the Cool and Chill curves from that data. You can do the same:
+
+1. **Say what you want**: quiet, a cool palm rest, a cool lap, no throttling, battery life… in plain words.
+2. **Let it read your sensors**: build the app, then run `./Fanline.app/Contents/MacOS/mm-smc-helper status`. Ask your assistant to dump every temperature key on your Mac and work out which ones matter.
+3. **Measure**: have the assistant run a load test (for example 10 minutes of full CPU load) while logging fan speed and temperatures, then compare.
+4. **Shape it**: each mode is a `FanModeProfile` in [`FanCurveControllers.swift`](Sources/Fanline/Services/FanCurveControllers.swift): the curve points (slope and climb), the setpoint, the case and interior lift, how fast it ramps up and down. Change one, add a fifth mode next to the four, or write a new controller.
+5. **Live with it**: `zsh scripts/install.sh` installs your version. The curve chart in the app is drawn from your profile, and the live dot shows the fan following it. Use it for a day, tell the assistant what felt wrong, and go again.
+
+A prompt to start with:
+
+> This is Fanline, a fan control app for Apple Silicon Macs. My Mac is a *[model]*. I want *[what you care about]*. Read the code, list the temperature sensors on my Mac, run a 10-minute load test logging fan speed and temperatures, and propose a new fan mode for me. Keep the 105°C safety fallback. Explain what you changed before I install it.
+
+Or something smaller:
+
+- *"Make Cool quieter: keep the fan near minimum until 92°C. I don't mind a warmer palm rest."*
+- *"Add a Lap mode that keeps the palm rest and battery below 35°C. Noise doesn't matter."*
+- *"Add a Meeting mode that never goes above 3000 rpm unless the 105°C safety net kicks in."*
+- *"My Mac is a MacBook Pro 16 with two fans. Check the sensor names and make Chill work on it."*
+
+Whatever you change, keep the safety nets: the 105°C fallback, full speed when macOS throttles, and handing the fan back to macOS on quit.
+
+---
+
 ## Features
 
 - **Four fan modes**, each drawn in the app as exactly the curve it follows (smoothed CPU average → fan speed), with macOS Auto as a dashed reference and a live dot showing where the fan is right now:
@@ -117,29 +142,7 @@ It hands the fan back to macOS, then removes the app, the fan helper (asks for y
   - Click for a popover; right-click or `↗` for a pinnable window with **5-minute temperature / fan / throttling history**, **GPU busy %** and **whole-system power (W)**.
   - **Heat source**: hidden while the Mac is idle; when it's working, shows the busiest process, expandable to the top 3 with switch to / quit / force quit.
 - **Light**: samples every 2 s and only does the expensive work when it matters (no process scan while idle, SMC key lookups cached, HID sensors read only as a fallback). About 1–2% of one core with the window open.
-- **Native and bilingual**: Swift + SwiftUI + AppKit + IOKit (AppleSMC) + Mach/libproc, English/Chinese, light/dark `maxminimalism` theme.
-
----
-
-## Why not design your own fan curve?
-
-How a fan should behave is personal. One person wants silence and doesn't mind a warm palm rest; another wants the case cool on their lap; another only cares about the chip never throttling. It also depends on your Mac, your desk, your room, and your ears. No preset fits everyone, including the ones in this repo.
-
-Now that an AI coding assistant can read, change, and test code for you, you don't have to settle for someone else's presets. **This project is an invitation: design the curve and the modes you actually want.**
-
-That's how Fanline's own modes came about. We read every temperature sensor on the test Mac, ran full-load tests while logging them, found which sensors track the chip, the interior, and the case, and shaped the Cool and Chill curves from that data. You can do the same:
-
-1. **Look at your sensors**: build the app, then run `./Fanline.app/Contents/MacOS/mm-smc-helper status`. Ask your assistant to dump every temperature key on your Mac and work out which ones matter.
-2. **Say what you care about**: quiet, a cool palm rest, a cool lap, no throttling, battery life… in plain words.
-3. **Measure**: have the assistant run a load test (for example 10 minutes of full CPU load) while logging fan speed and temperatures, then compare.
-4. **Shape it**: each mode is a `FanModeProfile` in [`FanCurveControllers.swift`](Sources/Fanline/Services/FanCurveControllers.swift): the curve points (slope and climb), the setpoint, the case and interior lift, how fast it ramps up and down. Change them, add a profile of your own, or write a new controller.
-5. **Watch it**: the chart in the app is drawn from those same profiles, and the live dot shows the fan following (or not following) your curve.
-
-A prompt to start with:
-
-> This is Fanline, a fan control app for Apple Silicon Macs. My Mac is a *[model]*. I want *[what you care about]*. Read the code, list the temperature sensors on my Mac, run a 10-minute load test logging fan speed and temperatures, and propose a new fan mode for me. Keep the 105°C safety fallback.
-
-Whatever you change, keep the safety nets: the 105°C fallback, full speed when macOS throttles, and handing the fan back to macOS on quit.
+- **Native and bilingual**: Swift + SwiftUI + AppKit + IOKit (AppleSMC) + Mach/libproc, English/Chinese, drawn like a hand-drafted sheet: pencil on grid paper in light mode, a blueprint in dark mode.
 
 ---
 

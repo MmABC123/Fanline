@@ -8,7 +8,7 @@
 <h1 align="center">Fanline</h1>
 
 <p align="center">
-  <b>画出你想要的风扇曲线。</b><br>
+  <b>该安静时安静，该凉快时凉快。</b><br>
   开源的 Mac 风扇控制与温度监控工具，适用于 MacBook Pro 等 Apple Silicon Mac：<br>
   静音和散热两种风扇曲线，菜单栏实时显示 CPU/GPU 温度和风扇转速。
 </p>
@@ -22,14 +22,7 @@
 <p align="center"><a href="#安装"><b>⬇ 安装（约 5 分钟）</b></a> · <a href="#卸载">卸载</a></p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-zh-dark.png">
-    <img src="docs/images/popover-zh-light.png" width="316" align="top" alt="菜单栏弹窗">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-zh-dark.png">
-    <img src="docs/images/window-zh-light.png" width="456" align="top" alt="主窗口，含近 5 分钟历史">
-  </picture>
+  <img src="docs/images/social-preview-zh.png" width="880" alt="Fanline：浅色模式的菜单栏弹窗与深色模式的主窗口">
 </p>
 
 | <img src="docs/images/mode-auto.svg" width="150" alt="原厂"> | <img src="docs/images/mode-cool.svg" width="150" alt="冷静"> | <img src="docs/images/mode-chill.svg" width="150" alt="清凉"> | <img src="docs/images/mode-manual.svg" width="150" alt="手动"> |
@@ -37,6 +30,9 @@
 | **原厂**<br>交给 macOS | **冷静**<br>常驻、安静、90°C 起加速 | **清凉**<br>机身优先、85°C 起加速 | **手动**<br>固定转速 |
 
 <p align="center"><sub>每个模式都是一条从 CPU 温度（40–105°C）到风扇转速的曲线。橙色部分是这个模式逐步加速到全速的一段；虚线是在 M3 MacBook Pro 上实测的 macOS 原厂温控。</sub></p>
+
+> [!TIP]
+> **这四个模式只是起点，不是答案。** Fanline 生来就是让你改的：和 AI 编程助手（Claude Code 等）一起，告诉它你想要 Mac 什么样（安静、掌托凉、永不降频），设计一个属于你自己的风扇模式。不会写 Swift 也没关系。[怎么做 ↓](#和-ai-一起设计你自己的风扇模式)
 
 一个极简的原生 macOS 菜单栏工具，只做两件事：**看清 Mac 在干什么**（温度、功耗、内存压力、网速、谁在发热），以及**决定风扇怎么转**。零第三方依赖，要求 macOS 14+、Apple Silicon。
 
@@ -95,6 +91,35 @@ zsh ~/Fanline/scripts/uninstall.sh
 
 ---
 
+## 和 AI 一起设计你自己的风扇模式
+
+风扇该怎么转，是很个人的事。有人只要安静，不在乎掌托温热；有人把电脑放在腿上，想要机身凉；有人只在乎芯片别降频。它还取决于你的机型、桌面、房间和耳朵。没有哪组预设适合所有人，包括这个仓库里的。
+
+Fanline 生来就是让你改的，而且你不需要会写 Swift。AI 编程助手能替你读代码、测你的 Mac、把模式写出来；你只要用耳朵和手去判断好不好。**这个项目想发出一个倡议：和 AI 一起，设计你自己真正想要的风扇模式。**
+
+Fanline 自己的模式就是这么来的：我们读出测试机上全部的温度传感器，一边满载一边记录，找出哪些传感器代表芯片、哪些代表机内、哪些代表机身，再根据这些数据定出冷静和清凉两条曲线。你也可以这样做：
+
+1. **说清你想要什么**：安静、掌托凉、放腿上不烫、不降频、续航……用大白话说就行。
+2. **让它读你的传感器**：编译后运行 `./Fanline.app/Contents/MacOS/mm-smc-helper status`，再让 AI 把你这台 Mac 上所有温度传感器都读出来，判断哪些有用。
+3. **实测**：让 AI 跑一段负载测试（比如满载 10 分钟），同时记录风扇转速和各处温度，然后对比。
+4. **调曲线**：每个模式都是 [`FanCurveControllers.swift`](Sources/Fanline/Services/FanCurveControllers.swift) 里的一个 `FanModeProfile`：曲线上的点（斜坡和加速段）、起始温度、机身和机内追加、升降速快慢。改一个现有模式、在四个旁边加第五个，或者干脆写一个新的控制器。
+5. **用起来**：`zsh scripts/install.sh` 会装上你改过的版本。App 里的曲线图就是用你的参数画的，实时圆点会告诉你风扇有没有照着走。用上一天，把哪里不舒服告诉 AI，再调一轮。
+
+可以从这样一段话开始：
+
+> 这是 Fanline，一个 Apple Silicon Mac 的风扇控制 App。我的电脑是 *[机型]*，我想要 *[你在乎的事]*。请先读代码，列出我这台 Mac 上的温度传感器，跑一个 10 分钟的负载测试并记录风扇转速和温度，然后为我设计一个新的风扇模式。保留 105°C 安全兜底。安装前先告诉我你改了什么。
+
+或者从小处改起：
+
+- *"让冷静模式更安静：92°C 之前风扇都保持在最低转速附近，掌托热一点没关系。"*
+- *"加一个「放腿上」模式，让掌托和电池保持在 35°C 以下，噪音无所谓。"*
+- *"加一个「开会」模式，除非触发 105°C 安全兜底，否则转速永远不超过 3000 rpm。"*
+- *"我的电脑是双风扇的 MacBook Pro 16，帮我核对传感器名称，让清凉模式在它上面也能用。"*
+
+不管怎么改，请保留安全兜底：105°C 兜底、系统降频时全速，以及退出时把风扇交还 macOS。
+
+---
+
 ## 核心特性
 
 - **4 档风扇策略**，每一档在 App 里画的就是它实际执行的曲线（平滑后的 CPU 平均温度 → 风扇转速），并用虚线画出 macOS 原厂温控作参照，用实时圆点显示风扇此刻的位置：
@@ -117,29 +142,7 @@ zsh ~/Fanline/scripts/uninstall.sh
   - 左键弹窗快速查看与调节；右键或点 `↗` 打开可置顶主窗口，含 **近 5 分钟温度/风扇/降频曲线**、**GPU 使用率**与 **整机实时功耗（W）**。
   - **可交互发热源**：机器空闲时自动隐藏，发热时显示头号高耗进程，点击展开 Top 3，支持一键切换、退出或强退。
 - **轻量**：每 2 秒采样一次，只在需要时做耗时的事（闲置时不扫描进程、缓存 SMC 传感器信息、HID 传感器只作后备）。主窗口开着时约占单核 1–2%。
-- **原生与双语**：Swift + SwiftUI + AppKit + IOKit（AppleSMC）+ Mach/libproc，内置中/英切换与深/浅色 `maxminimalism` 主题。
-
----
-
-## 为什么不自己设计你需要的风扇曲线？
-
-风扇该怎么转，是很个人的事。有人只要安静，不在乎掌托温热；有人把电脑放在腿上，想要机身凉；有人只在乎芯片别降频。它还取决于你的机型、桌面、房间和耳朵。没有哪组预设适合所有人，包括这个仓库里的。
-
-现在 AI 编程助手已经能替你读代码、改代码、跑测试，你不必再将就别人定好的预设。**这个项目想发出一个倡议：设计你自己真正想要的曲线和模式。**
-
-Fanline 自己的模式就是这么来的：我们读出测试机上全部的温度传感器，一边满载一边记录，找出哪些传感器代表芯片、哪些代表机内、哪些代表机身，再根据这些数据定出冷静和清凉两条曲线。你也可以这样做：
-
-1. **看清你的传感器**：编译后运行 `./Fanline.app/Contents/MacOS/mm-smc-helper status`，再让 AI 把你这台 Mac 上所有温度传感器都读出来，判断哪些有用。
-2. **说清你在乎什么**：安静、掌托凉、放腿上不烫、不降频、续航……用大白话说就行。
-3. **实测**：让 AI 跑一段负载测试（比如满载 10 分钟），同时记录风扇转速和各处温度，然后对比。
-4. **调曲线**：每个模式都是 [`FanCurveControllers.swift`](Sources/Fanline/Services/FanCurveControllers.swift) 里的一个 `FanModeProfile`：曲线上的点（斜坡和加速段）、起始温度、机身和机内追加、升降速快慢。改这些参数、加一个你自己的模式，或者干脆写一个新的控制器。
-5. **看效果**：App 里的曲线图就是用这些参数画的，实时圆点会告诉你风扇有没有照着你的曲线走。
-
-可以从这样一段话开始：
-
-> 这是 Fanline，一个 Apple Silicon Mac 的风扇控制 App。我的电脑是 *[机型]*，我想要 *[你在乎的事]*。请先读代码，列出我这台 Mac 上的温度传感器，跑一个 10 分钟的负载测试并记录风扇转速和温度，然后为我设计一个新的风扇模式。保留 105°C 安全兜底。
-
-不管怎么改，请保留安全兜底：105°C 兜底、系统降频时全速，以及退出时把风扇交还 macOS。
+- **原生与双语**：Swift + SwiftUI + AppKit + IOKit（AppleSMC）+ Mach/libproc，内置中/英切换；界面像一张手绘工程图：浅色是绘图纸上的铅笔线，深色是蓝图。
 
 ---
 
