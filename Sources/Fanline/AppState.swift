@@ -32,9 +32,11 @@ public final class AppState: ObservableObject {
     /// 106–110°C before its fans speed up (measured on an M3 MacBook Pro 14), so a lower threshold would
     /// trip during ordinary heavy work; the curve modes' own climbs (from 85/90°C) do the everyday work.
     public static let emergencyCelsius: Double = 105
-    /// Consecutive samples (~10s) at or above `emergencyCelsius` before acting, so peak spikes
-    /// (common on M-series P-cores under load) don't kick the user out of their mode.
-    public static let emergencySampleThreshold = 5
+    /// Consecutive samples (~30 s) at or above `emergencyCelsius` before acting. The hotspot sensor
+    /// (`TCMz`) runs 15°C+ above the others and touches 105°C during a heavy app's burst of work; at
+    /// ~10 s that could send the fan to full speed (plus a minute's hold) for loads that ended soon after.
+    /// macOS throttles the chip itself if it really overheats, so waiting longer here is safe.
+    public static let emergencySampleThreshold = 15
     /// A mode at emergency full speed goes back to its curve or manual level once the hottest sensor
     /// drops below this.
     public static let emergencyResumeCelsius: Double = 95

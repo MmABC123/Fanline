@@ -100,6 +100,11 @@ struct FanModeProfile {
     /// lets a short burst pass without spinning the fan up, while sustained load still gets there within
     /// two or three minutes (about how fast the heat builds anyway). Falling always uses `cpuSmoothing`.
     let cpuRiseSmoothing: TimeInterval
+    /// The curve only counts a temperature once the CPU has stayed at or above it for this long: it
+    /// reads the lowest CPU average of the last `sustainWindow` seconds. An app that pegs the CPU for a
+    /// minute and quits never moves the fan; once the load has lasted this long the fan ramps up as
+    /// usual (eased by `cpuRiseSmoothing`), and it starts coming down as soon as the load ends. 0 = off.
+    let sustainWindow: TimeInterval
     /// Extra speed from interior heat (`TH0x`), which warms up before the case does. nil = off.
     let interiorLift: LinearCurve?
     /// Cap on the extra speed from the case and interior.
@@ -109,13 +114,15 @@ struct FanModeProfile {
     let holdBeforeFall: TimeInterval
 
     /// Cool: always spinning and quiet; from 90°C it climbs gradually to full speed at 104°C, where Auto
-    /// would only just be jumping off idle. It ignores short bursts of work (a 20 s burst adds ~10%
-    /// instead of ~25%) and settles back quickly once they end.
+    /// would only just be jumping off idle. It ignores bursts of work shorter than 90 s altogether,
+    /// then ramps up gently (sustained 95°C: ~23% after 2 min, ~40% after 3, ~57% after 5), and settles
+    /// back quickly once the load ends.
     static let cool = FanModeProfile(
         curve: LinearCurve(points: [(60, 0), (85, 0.35), (90, 0.42), (95, 0.60), (100, 0.82), (104, 1.0)]),
         setpoint: 90,
         chassisTarget: 35,
         cpuRiseSmoothing: 60,
+        sustainWindow: 90,
         interiorLift: nil,
         maxLift: 0.10,
         risePerSecond: 0.01,
@@ -131,6 +138,7 @@ struct FanModeProfile {
         setpoint: 85,
         chassisTarget: 32,
         cpuRiseSmoothing: 20,
+        sustainWindow: 0,
         interiorLift: LinearCurve(points: [(42, 0), (47, 0.20)]),
         maxLift: 0.30,
         risePerSecond: 0.02,
@@ -171,11 +179,15 @@ struct FanModeController {
 
     let profile: FanModeProfile
 
-    /// The CPU average the curve last read (°C, nil until the first sample). The chart's dot uses it.
+    /// The CPU average the curve last read (°C, nil until the first sample), after `sustainWindow` and
+    /// smoothing. The chart's dot uses it, so it stays put during a short burst.
     private(set) var smoothedCPU: Double?
     /// Extra speed from the case and interior, on top of the curve (0...`maxLift`).
     private(set) var lift = 0.0
 
+    /// (time, CPU average) for the last `sustainWindow` seconds, on the controller's own clock.
+    private var recentCPU: [(at: TimeInterval, celsius: Double)] = []
+    private var clock: TimeInterval = 0
     private var interiorSmoothed: Double?
     private var trim = 0.0
     private var isTransitioning = false
@@ -190,6 +202,7 @@ struct FanModeController {
     /// ramp (which took over two minutes to come down from 80%). Once it lands, the normal ramp takes over.
     mutating func reset(startingAt ratio: Double) {
         smoothedCPU = nil
+        recentCPU.removeAll()
         interiorSmoothed = nil
         trim = 0
         lift = 0
@@ -200,9 +213,16 @@ struct FanModeController {
     /// Returns the fan ratio (0...1) to run at.
     mutating func step(_ input: FanControlInputs) -> Double {
         let dt = input.interval
-        let rising = input.cpuAverage > (smoothedCPU ?? 0)
-        let cpu = input.cpuAverage > 0
-            ? smooth(&smoothedCPU, input.cpuAverage,
+        clock += dt
+        var sustained = input.cpuAverage
+        if sustained > 0 && profile.sustainWindow > 0 {
+            recentCPU.append((clock, sustained))
+            recentCPU.removeAll { $0.at < clock - profile.sustainWindow }
+            sustained = recentCPU.map(\.celsius).min() ?? sustained
+        }
+        let rising = sustained > (smoothedCPU ?? 0)
+        let cpu = sustained > 0
+            ? smooth(&smoothedCPU, sustained,
                      tau: rising ? profile.cpuRiseSmoothing : Self.cpuSmoothing, dt: dt)
             : (smoothedCPU ?? 0)
 
