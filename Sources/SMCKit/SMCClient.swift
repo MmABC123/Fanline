@@ -10,12 +10,6 @@ public struct FanTelemetry: Identifiable, Sendable, Equatable {
     public let targetRPM: Double
     public let isManualMode: Bool
 
-    public var loadPercentage: Double {
-        guard maxRPM > minRPM else { return 0 }
-        let ratio = (currentRPM - minRPM) / (maxRPM - minRPM)
-        return min(max(ratio * 100.0, 0.0), 100.0)
-    }
-
     public init(
         id: Int,
         name: String,

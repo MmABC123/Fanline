@@ -117,8 +117,6 @@ public final class AppState: ObservableObject {
     /// (Lives here because `@State` doesn't compile with the Command Line Tools toolchain.)
     @Published public var fanSliderValue: Double = 50
     @Published public var isDraggingFan = false
-    /// Curve mode's current fan ratio (0 while macOS has the fans).
-    @Published public private(set) var smartTargetRatio: Double = 0
     @Published public private(set) var isSMCAuthorized = false
     @Published public private(set) var status: StatusMessage?
 
@@ -447,7 +445,6 @@ public final class AppState: ObservableObject {
         isCurveEmergency = false
         isManualEmergency = false
         lastSmartWrittenPercent = nil
-        smartTargetRatio = 0
         status = nil
         runFanCommand { $0.restoreAutomaticMode() }
     }
@@ -465,7 +462,6 @@ public final class AppState: ObservableObject {
         curveNeedsReset = true
         isSmartEngaged = false
         lastSmartWrittenPercent = nil
-        smartTargetRatio = 0
         status = nil
         updateCurveFan(forceReleaseWhenPaused: wasActivelyControlled)
     }
@@ -481,7 +477,6 @@ public final class AppState: ObservableObject {
         isSmartEngaged = false
         isCurveEmergency = false
         lastSmartWrittenPercent = nil
-        smartTargetRatio = 0
         manualFanLevel = min(max(level, 0), 100)
         // Still too hot: remember the new level but keep full speed until the Mac cools down.
         if isManualEmergency { return }
@@ -536,7 +531,6 @@ public final class AppState: ObservableObject {
         case .auto, .manual: return
         }
         isSmartEngaged = true
-        smartTargetRatio = ratio
 
         // Skip SMC writes for tiny moves while ramping, but always land on the value once it settles.
         let percent = Int((ratio * 100).rounded())
@@ -563,7 +557,6 @@ public final class AppState: ObservableObject {
         isSmartEngaged = false
         lastSmartWrittenPercent = nil
         lastSmartOutputPercent = nil
-        smartTargetRatio = 0
         if wasEngaged || force {
             runFanCommand { $0.restoreAutomaticMode() }
         }

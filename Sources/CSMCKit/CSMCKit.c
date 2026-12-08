@@ -147,16 +147,6 @@ kern_return_t csmc_read_bytes(io_connect_t conn, const char *keyStr, uint32_t da
     return kIOReturnSuccess;
 }
 
-bool csmc_read_double(io_connect_t conn, const char *keyStr, double *outValue) {
-    uint32_t dataType = 0;
-    uint32_t dataSize = 0;
-    uint8_t bytes[32] = {0};
-    if (csmc_read_key(conn, keyStr, &dataType, &dataSize, bytes) != kIOReturnSuccess) {
-        return false;
-    }
-    return csmc_decode_double(dataType, dataSize, bytes, outValue);
-}
-
 bool csmc_decode_double(uint32_t dataType, uint32_t dataSize, const uint8_t bytes[32], double *outValue) {
     if (!outValue) return false;
 
