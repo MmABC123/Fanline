@@ -21,6 +21,8 @@
 
 <p align="center"><a href="#安装"><b>⬇ 安装（约 5 分钟）</b></a> · <a href="#卸载">卸载</a></p>
 
+<p align="center"><sub>♥ 觉得好用？可以在<a href="https://afdian.com/a/mmstudio">爱发电</a>或 <a href="https://buymeacoffee.com/maxmininal">Buy Me a Coffee</a> 赞助</sub></p>
+
 <p align="center">
   <img src="docs/images/social-preview-zh.png" width="880" alt="Fanline：浅色模式的菜单栏弹窗与深色模式的主窗口">
 </p>
@@ -214,6 +216,12 @@ scripts/
 ```
 
 > 构建脚本直接调用 Command Line Tools 的 `swiftc`，无 SwiftUI 宏插件依赖，因此视图内不使用 `@State`，界面状态统一由 `AppState` 管理。
+
+---
+
+## 赞助
+
+Fanline 免费，以后也免费。如果它让你的 Mac 更安静或更凉快，想表示感谢，可以在[爱发电](https://afdian.com/a/mmstudio)或 [Buy Me a Coffee](https://buymeacoffee.com/maxmininal) 赞助。
 
 ---
 

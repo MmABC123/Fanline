@@ -21,6 +21,8 @@
 
 <p align="center"><a href="#install"><b>⬇ Install (about 5 minutes)</b></a> · <a href="#uninstall">Uninstall</a></p>
 
+<p align="center"><sub>♥ Like Fanline? Sponsor it on <a href="https://buymeacoffee.com/maxmininal">Buy Me a Coffee</a> or <a href="https://afdian.com/a/mmstudio">Afdian (爱发电)</a></sub></p>
+
 <p align="center">
   <img src="docs/images/social-preview.png" width="880" alt="Fanline: the menu bar popover in light mode and the main window in dark mode">
 </p>
@@ -214,6 +216,12 @@ scripts/
 ```
 
 > The build script calls the Command Line Tools `swiftc` directly, without the SwiftUI macro plugins, so views don't use `@State`; all UI state lives in `AppState`.
+
+---
+
+## Sponsor
+
+Fanline is free and stays free. If it keeps your Mac quiet or cool and you'd like to say thanks, you can sponsor it on [Buy Me a Coffee](https://buymeacoffee.com/maxmininal) or [Afdian (爱发电)](https://afdian.com/a/mmstudio).
 
 ---
 
